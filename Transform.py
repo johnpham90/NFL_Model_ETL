@@ -5,9 +5,18 @@ import psycopg2
 from sqlalchemy import create_engine
 from io import StringIO
 from typing import List
+import logging
 
 
-@task
+# Database connection parameters
+DB_PARAMS = {
+    "host": "localhost",
+    "database": "NFL_Betting_Model",
+    "user": "postgres",
+    "password": "Football1!"
+}
+
+
 @task
 def load_excel_files(base_path, year, week):
     """
@@ -17,24 +26,42 @@ def load_excel_files(base_path, year, week):
     target_directory = os.path.join(base_path, year, week)
     dataframes = {}
 
+    print(f"\nDebug info:")
+    print(f"Target directory: {target_directory}")
+    print(f"Directory exists: {os.path.exists(target_directory)}")
+
     if not os.path.exists(target_directory):
         print(f"Directory not found: {target_directory}")
         return dataframes
 
-    for file_name in os.listdir(target_directory):
+    files_in_dir = os.listdir(target_directory)
+    print(f"Files found in directory:")
+    for file in files_in_dir:
+        print(f"- {file}")
+
+    for file_name in files_in_dir:
+        # Skip temporary Excel files
+        if file_name.startswith('~$'):
+            print(f"Skipping temporary file: {file_name}")
+            continue
+            
         if file_name.endswith(".xlsx") or file_name.endswith(".xls"):
             file_path = os.path.join(target_directory, file_name)
             try:
-                df = pd.read_excel(file_path)
+                print(f"\nAttempting to load: {file_name}")
+                print(f"Full path: {file_path}")
+                df = pd.read_excel(file_path, engine='openpyxl')
 
                 # Standardize column names: lowercase and remove spaces
                 df.columns = df.columns.str.lower().str.replace(' ', '').str.rstrip('.')
 
                 key_name = os.path.splitext(file_name)[0]
                 dataframes[key_name] = df
-                print(f"Loaded: {file_name} into DataFrame '{key_name}'")
+                print(f"Successfully loaded: {file_name} into DataFrame '{key_name}'")
             except Exception as e:
                 print(f"Error loading {file_name}: {e}")
+                print(f"Error type: {type(e).__name__}")
+                raise
 
     return dataframes
 
@@ -68,9 +95,9 @@ def populate_team_ids(dataframes):
         "Jacksonville Jaguars": "JAX",
         "Kansas City Chiefs": "KAN",
         "Los Angeles Chargers": "LAC",
-        "San Diego Chargers": "LAC",
+        "San Diego Chargers": "SDG",
         "Los Angeles Rams": "LAR",
-        "St. Louis Rams": "LAR",
+        "St. Louis Rams": "STL",
         "Miami Dolphins": "MIA",
         "Minnesota Vikings": "MIN",
         "New Orleans Saints": "NOR",
@@ -88,7 +115,7 @@ def populate_team_ids(dataframes):
         "Baltimore Colts": "IND",
         "Indianapolis Colts": "IND",
         "Las Vegas Raiders": "LVR",
-        "Oakland Raiders": "LVR",
+        "Oakland Raiders": "OAK",
         "Green Bay Packers": "GNB",
         "Tampa Bay Buccaneers": "TAM",
         "New England Patriots": "NWE"
@@ -158,6 +185,7 @@ def populate_team_ids(dataframes):
             print(f"Missing expected column in {file_name}: {e}")
         except Exception as e:
             print(f"Error processing {file_name}: {str(e)}")
+            raise
 
 
     return dataframes
@@ -195,6 +223,7 @@ def assign_gamesummary_ids(dataframes):
             print(f"Assigned 'gamesummaryid' for: {file_name}")
         except Exception as e:
             print(f"Error assigning 'gamesummaryid' in {file_name}: {e}")
+            raise
 
     return dataframes
 
@@ -235,6 +264,7 @@ def assign_drivestats_ids(dataframes):
                 print(df[['season', 'week', 'awayteamid', 'hometeamid', 'quarter', 'drivestatsid']].head())
             except Exception as e:
                 print(f"Error processing {key}: {e}")
+                raise
 
         # Process Drive Details DataFrame
         elif key.endswith("Drive_Details"):
@@ -260,16 +290,12 @@ def assign_drivestats_ids(dataframes):
                 print(df[['season', 'week', 'awayteamid', 'hometeamid', 'Quarter', 'drivestatsid']].head())
             except Exception as e:
                 print(f"Error processing {key}: {e}")
+                raise
+                
 
     return dataframes
 
-# Database connection parameters
-DB_PARAMS = {
-    "host": "localhost",
-    "database": "NFL_Betting_Model",
-    "user": "postgres",
-    "password": "Football1!"
-}
+
 
 def add_missing_columns(cursor, table_name, df):
     """
@@ -339,21 +365,69 @@ def load_table(cursor, table_name, df):
 
     # Clean up temp table
     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
+@task
+def dynamic_type_conversion(df, target_table, db_params):
+    """
+    Automatically convert DataFrame columns to match the target table's schema.
+    Args:
+        df (pd.DataFrame): The DataFrame to convert.
+        target_table (str): The name of the target table in PostgreSQL.
+        db_params (dict): Database connection parameters.
 
+    Returns:
+        pd.DataFrame: The converted DataFrame.
+    """
+    import psycopg2
+
+    try:
+        with psycopg2.connect(**db_params) as conn:
+            with conn.cursor() as cursor:
+                # Get the schema of the target table
+                cursor.execute(f"""
+                    SELECT column_name, data_type
+                    FROM information_schema.columns
+                    WHERE table_schema = 'stats' AND table_name = %s
+                """, (target_table,))
+                schema = cursor.fetchall()
+                
+        # Create a mapping of PostgreSQL types to pandas types
+        type_mapping = {
+            'integer': 'int',
+            'double precision': 'float',
+            'text': 'str',
+            'boolean': 'bool',
+            'timestamp without time zone': 'datetime64[ns]',
+        }
+        
+        # Convert DataFrame columns based on the schema
+        for col_name, data_type in schema:
+            if col_name in df.columns:
+                try:
+                    pandas_type = type_mapping.get(data_type, 'str')  # Default to 'str' for unsupported types
+                    if pandas_type == 'int':
+                        df[col_name] = df[col_name].fillna(0).astype(int)
+                    elif pandas_type == 'float':
+                        df[col_name] = df[col_name].astype(float)
+                    elif pandas_type == 'bool':
+                        df[col_name] = df[col_name].astype(bool)
+                    elif pandas_type == 'datetime64[ns]':
+                        df[col_name] = pd.to_datetime(df[col_name], errors='coerce')
+                except Exception as e:
+                    raise ValueError(f"Error converting column '{col_name}' to type '{data_type}': {e}")
+        return df
+    except Exception as e:
+        raise ValueError(f"Error during type conversion for table {target_table}: {e}")
+    
+@task
 def load_to_postgres(dataframes, year, week):
     """
-    Load dataframes into PostgreSQL, handling both data type conversions and loading order.
-    """
-    # Define integer columns for ALL tables that need integer conversion
-    integer_columns = {
-        'defense_advanced': ['def_int', 'sacks', 'blitzes', 'qb_hurry', 'qb_knockdown', 
-                           'pressures', 'tackles_combined', 'tackles_missed'],
-        'defense': ['def_int', 'tackles_solo', 'tackles_assists', 'tackles_combined', 
-                   'tackles_loss', 'sacks', 'qb_hits', 'fumbles_forced', 'fumbles_rec',
-                   'fumbles_rec_yds', 'fumbles_rec_td', 'def_int_yds', 'def_int_td',
-                   'pass_defended']
-    }
+    Load dataframes into PostgreSQL with automated type conversion.
     
+    Args:
+        dataframes (dict): Dictionary of dataframes to load
+        year (int): Year of the data
+        week (int): Week number of the data
+    """
     # Define table mapping
     table_mapping = {
         'Defense_Stats': 'defense_advanced',     
@@ -395,25 +469,14 @@ def load_to_postgres(dataframes, year, week):
                 print("\nStarting data load process...")
                 print("Available dataframes:", list(dataframes.keys()))
                 
-                # First, ensure Game_Summary_Stats exists and process it first
-                game_summary_found = False
-                for df_name in dataframes.keys():
-                    if 'Game_Summary_Stats' in df_name:
-                        game_summary_found = True
-                        break
-                
-                if not game_summary_found:
-                    print("ERROR: Game Summary Stats data is required but not found!")
-                    return
+                # Validate Game_Summary_Stats exists
+                if not any('Game_Summary_Stats' in df_name for df_name in dataframes.keys()):
+                    raise ValueError("Game Summary Stats data is required but not found!")
                 
                 # Process dataframes in strict order
                 for table_type in loading_order:
                     # Find the matching dataframe
-                    df_name = None
-                    for name in dataframes.keys():
-                        if table_type in name:
-                            df_name = name
-                            break
+                    df_name = next((name for name in dataframes.keys() if table_type in name), None)
                     
                     if not df_name:
                         print(f"Skipping {table_type} - no matching dataframe found")
@@ -426,13 +489,13 @@ def load_to_postgres(dataframes, year, week):
                     # Make a copy of the dataframe
                     df_copy = df.copy()
                     
-                    # Convert integer columns if needed
-                    if target_table in integer_columns:
-                        print(f"Converting integer columns for {target_table}")
-                        for col in integer_columns[target_table]:
-                            if col in df_copy.columns:
-                                print(f"  Converting {col} to integer")
-                                df_copy[col] = df_copy[col].fillna(0).astype(int)
+                    # Apply dynamic type conversion
+                    try:
+                        df_copy = dynamic_type_conversion(df_copy, target_table, DB_PARAMS)
+                        print(f"Successfully applied dynamic type conversion for {target_table}")
+                    except Exception as e:
+                        print(f"Warning: Dynamic type conversion failed for {target_table}: {str(e)}")
+                        print("Proceeding with original datatypes")
                     
                     # Check and add missing columns
                     cursor.execute("""
@@ -563,40 +626,35 @@ def process_multiple_periods(
     """
     for year in years:
         for week in weeks:
-            try:
-                # Format week string
-                week_str = f"Week_{week}"
-                print(f"\n{'='*50}")
-                print(f"Starting process for Year: {year}, Week: {week_str}")
-                print(f"{'='*50}")
+            # Format week string
+            week_str = f"Week_{week}"
+            print(f"\n{'='*50}")
+            print(f"Starting process for Year: {year}, Week: {week_str}")
+            print(f"{'='*50}")
 
-                # Step 1: Transform Flow - includes all sequential transformations
-                transformed_data = transform_stats(
-                    base_path=base_directory,
+            # Step 1: Transform Flow - includes all sequential transformations
+            transformed_data = transform_stats(
+                base_path=base_directory,
+                year=year,
+                week=week_str
+            )
+
+            if transformed_data:
+                # Step 2: Database Load Flow - only if transformation succeeds
+                load_stats_to_postgres(
+                    dataframes=transformed_data,
                     year=year,
-                    week=week_str
+                    week=week
                 )
-
-                if transformed_data:
-                    # Step 2: Database Load Flow - only if transformation succeeds
-                    load_stats_to_postgres(
-                        dataframes=transformed_data,
-                        year=year,
-                        week=week
-                    )
-                    print(f"\nSuccessfully completed full process for Year {year} Week {week_str}")
-                else:
-                    print(f"\nSkipping database load for Year {year} Week {week_str} - transformation failed")
-
-            except Exception as e:
-                print(f"\nError processing Year {year} Week {week_str}: {str(e)}")
-                continue
+                print(f"\nSuccessfully completed full process for Year {year} Week {week_str}")
+            else:
+                raise RuntimeError(f"Transformation failed for Year {year}, Week {week_str}")
 
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2023"]  # Add more years as needed
-    weeks_to_process = list(range(1, 2))  # Weeks 1-22
+    years_to_process = ["2008"]  # Add more years as needed
+    weeks_to_process = list(range(11, 12))  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(
