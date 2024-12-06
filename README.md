@@ -27,7 +27,7 @@ DB_PARAMS = {
 }
 This configuration is used for all database interactions, including loading data and schema validation.
 
----
+```
 
 ### **2. Prefect Tasks**
 #### **a. `load_excel_files`**
