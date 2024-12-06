@@ -111,3 +111,18 @@ This configuration is used for all database interactions, including loading data
 ---
 
 ## **Sample Directory Structure**
+C:\NFLStats\data ├── 2008 │ ├── Week_11 │ │ ├── Defense_Stats.xlsx │ │ ├── Game_Summary_Stats.xlsx │ │ ├── ... │ └── Week_12 │ ├── ... ├── 2009 │ ├── ...
+
+
+## **Error Handling**
+### **1. File Errors**
+- Logs missing or invalid files.
+- Skips temporary files.
+
+### **2. Database Errors**
+- Adds missing columns to database tables dynamically.
+- Rolls back the transaction on failure to maintain data integrity.
+
+### **3. Transformation Errors**
+- Verifies required columns before generating IDs.
+- Logs detailed debug information for troubleshooting.
