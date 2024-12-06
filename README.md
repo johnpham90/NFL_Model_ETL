@@ -25,3 +25,89 @@ DB_PARAMS = {
     "user": "postgres",
     "password": "Football1!"
 }
+This configuration is used for all database interactions, including loading data and schema validation.
+
+---
+
+### **2. Prefect Tasks**
+#### **a. `load_excel_files`**
+- **Input**: Base directory path, year, and week.
+- **Output**: A dictionary where keys are filenames (without extensions) and values are pandas DataFrames.
+- **Features**:
+  - Skips temporary Excel files (files starting with `~$`).
+  - Standardizes column names for database compatibility.
+
+#### **b. `populate_team_ids`**
+- **Input**: DataFrames dictionary.
+- **Output**: Updated DataFrames with `teamid`, `awayteamid`, and `hometeamid` columns.
+- **Features**:
+  - Maps team names to standard IDs.
+  - Handles legacy team names and renames `team` columns where necessary.
+
+#### **c. `assign_gamesummary_ids`**
+- **Input**: DataFrames dictionary.
+- **Output**: Updated DataFrames with a `gamesummaryid` column.
+- **Logic**:
+  - Combines `season`, `week`, `awayteamid`, and `hometeamid` to generate unique game IDs.
+  - Ensures weeks are zero-padded for uniformity.
+
+#### **d. `assign_drivestats_ids`**
+- **Input**: DataFrames dictionary.
+- **Output**: Updated DataFrames with a `drivestatsid` column.
+- **Logic**:
+  - Combines `season`, `week`, `awayteamid`, `hometeamid`, and `quarter` to create unique drive IDs.
+
+---
+
+### **3. PostgreSQL Interactions**
+#### **a. `add_missing_columns`**
+- Checks the target table schema for missing columns.
+- Dynamically adds missing columns to the database with appropriate data types.
+
+#### **b. `dynamic_type_conversion`**
+- Matches DataFrame column types to the PostgreSQL schema.
+- Converts column types (e.g., `int`, `float`, `bool`) to align with the database.
+
+#### **c. `load_table`**
+- Uses a temporary table for efficient data loading:
+  1. Creates a temporary table that matches the target table's structure.
+  2. Loads the data into the temporary table.
+  3. Inserts the data from the temporary table into the main table.
+
+---
+
+### **4. Prefect Flows**
+#### **a. `transform_stats`**
+- Combines multiple transformation tasks into a single flow:
+  - Loads Excel files.
+  - Populates team IDs.
+  - Assigns game summary and drive stats IDs.
+- Returns transformed DataFrames ready for loading.
+
+#### **b. `load_stats_to_postgres`**
+- Handles the loading of transformed DataFrames into PostgreSQL:
+  - Validates the presence of required tables and columns.
+  - Loads data in a strict order to maintain data integrity.
+
+#### **c. `process_multiple_periods`**
+- Orchestrates the entire ETL process for multiple years and weeks.
+- Iterates over the specified years and weeks:
+  1. Runs `transform_stats`.
+  2. Loads the transformed data into PostgreSQL with `load_stats_to_postgres`.
+
+---
+
+## **Running the Script**
+1. **Set the Directory**: Ensure the base directory contains subfolders for each year and week.
+2. **Define the Periods**:
+   - Update the `years_to_process` and `weeks_to_process` variables to specify the data range.
+3. **Execute the Script**:
+   - Run the script:
+     ```bash
+     python main.py
+     ```
+   - The script will process the specified periods sequentially.
+
+---
+
+## **Sample Directory Structure**
