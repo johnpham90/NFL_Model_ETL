@@ -10,10 +10,11 @@ import logging
 
 # Database connection parameters
 DB_PARAMS = {
-    "host": "localhost",
-    "database": "NFL_Betting_Model",
+    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
+    "database": "postgres",
     "user": "postgres",
-    "password": "Football1!"
+    "password": "Football1!",
+    "port": 5432 
 }
 
 
@@ -428,6 +429,7 @@ def load_to_postgres(dataframes, year, week):
         year (int): Year of the data
         week (int): Week number of the data
     """
+
     # Define table mapping
     table_mapping = {
         'Defense_Stats': 'defense_advanced',     
@@ -653,8 +655,8 @@ def process_multiple_periods(
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2008"]  # Add more years as needed
-    weeks_to_process = list(range(11, 12))  # Weeks 1-22
+    years_to_process = ["2024"]  # Add more years as needed
+    weeks_to_process = list(range(14, 15))  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(
