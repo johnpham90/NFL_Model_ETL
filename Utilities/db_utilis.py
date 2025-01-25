@@ -1,17 +1,12 @@
-import os
 import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd
-from dotenv import load_dotenv
 
 def get_connection():
-    """Create a connection to the Supabase database using environment variables"""
+    """Create a connection to the Supabase database"""
     try:
-        # Load environment variables
-        load_dotenv()
-        
-        # Get database URL and modify it for SQLAlchemy
-        DATABASE_URL = os.getenv('DATABASE_URL').replace('postgres://', 'postgresql://')
+        # Hardcoded database URL
+        DATABASE_URL = "postgresql://postgres.dznwitnvhigmzjagvavn:Football1!@aws-0-us-west-1.pooler.supabase.com:6543/postgres"
         
         # Create SQLAlchemy engine
         engine = create_engine(DATABASE_URL)
@@ -21,14 +16,15 @@ def get_connection():
         print(f'Error connecting to the database: {error}')
         return None
 
-def execute_query(query, params=None):
+def execute_query(query):
     """Execute a query and return results as a pandas DataFrame"""
     try:
         engine = get_connection()
-        if params:
-            df = pd.read_sql_query(query, engine, params=params)
-        else:
-            df = pd.read_sql_query(query, engine)
+        if engine is None:
+            return None
+        
+        df = pd.read_sql_query(query, engine)
+        print("Query executed successfully.")
         return df
     except Exception as error:
         print(f'Error executing query: {error}')
