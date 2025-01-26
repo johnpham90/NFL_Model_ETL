@@ -2,12 +2,14 @@ import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd
 import sys
+import re
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 
-# run sql statement and get the output
+ 
+# Step 1: Execute the SQL query to fetch data
 query = """ 
-SELECT * 
+SELECT drivedetailid, gamesummaryid, detail, play_type, primary_player, yards, result
 FROM stats.drivedetails 
 WHERE play_type IS NULL 
   AND time IS NOT NULL 
@@ -15,16 +17,150 @@ WHERE play_type IS NULL
   AND detail NOT LIKE '%%spike%%'
   AND detail NOT LIKE '%%onside%%'
   AND detail NOT LIKE '%%--%%'
-"""
+LIMIT 10;
 
+"""
 tables_df = execute_query(query)
 
-# pass output into function to process 
+# Step 2: Define the parsing function
+def parse_play_details(detail, yards, current_result=None):
+    """
+    Parse run play details to extract play type, primary player, and result.
+
+    Parameters:
+    - detail (str): The detail text to parse.
+    - yards (int or None): The yardage value from the database.
+    - current_result (str or None): The current result from the database.
+
+    Returns:
+    - dict: Parsed play information with primary_player, play_type, yards, and result.
+    """
+    play_info = {
+        'Play_Type': 'Run',  # Default to Run play
+        'Primary_Player': None,
+        'Yards': yards,
+        'Result': current_result,  # Preserve the current result if it contains "Fumble"
+        'Detail': detail  # Keep original text for reference
+    }
+
+    # If the current result contains "Fumble", skip updating the result
+    if current_result and "Fumble" in current_result:
+        skip_result_update = True
+    else:
+        skip_result_update = False
+
+    # Clean and normalize the text
+    detail = ' '.join(detail.lower().split())
+
+    # Handle "no gain" in detail
+    if "no gain" in detail:
+        play_info['Yards'] = 0  # Explicitly set Yards to 0
+        if not skip_result_update and current_result is None:
+            play_info['Result'] = "No Gain"  # Update Result only if it's NULL
+
+    # Player name pattern
+    player_pattern = r'(?:[A-Z][a-z\'\.-]+(?:\s+[A-Z][a-z\'\.-]+)?)'
+
+    # Extract primary player's name
+    runner_match = re.search(fr'^({player_pattern})\s+(?:runs|rushed|scrambles|for|fumbles)', detail, re.IGNORECASE)
+    if runner_match:
+        play_info['Primary_Player'] = runner_match.group(1).strip().title()
+
+    # Determine the result based on yards (only if Fumble is not in the current result)
+    if not skip_result_update and play_info['Result'] is None:
+        if play_info['Yards'] is not None:
+            if play_info['Yards'] > 0:
+                play_info['Result'] = 'Gain'
+            elif play_info['Yards'] <= 0:
+                play_info['Result'] = 'No Gain'
+
+    return play_info
+
+# Step 3: Parse each row from the query results
+parsed_results = []
+
+for _, row in tables_df.iterrows():
+    # Call the parsing function for each row
+    parsed_data = parse_play_details(
+        detail=row['detail'],
+        yards=row['yards'],
+        current_result=row['result']
+    )
+    # Include the primary key for database updates
+    parsed_data['drivedetailid'] = row['drivedetailid']
+    parsed_results.append(parsed_data)
+
+# Convert parsed results into a Pandas DataFrame
+parsed_df = pd.DataFrame(parsed_results)
+
+output_file = "parsed_test_results.xlsx"
+parsed_df.to_excel(output_file, index=False)
+print(f"Parsed test results exported to {output_file}")
 
 
-#process output
+# Step 4: Update the database
 
+# Function to normalize string fields
+def normalize_string(value):
+    if value and isinstance(value, str):
+        return value.strip().encode('utf-8', errors='ignore').decode('utf-8', errors='ignore')
+    return value
 
+def update_database(parsed_df):
+    """
+    Update the database with parsed data.
+    """
+    update_query = """
+        UPDATE stats.drivedetails
+        SET play_type = %s,
+            primary_player = %s,
+            yards = %s,
+            result = %s
+        WHERE drivedetailid = %s;
+    """
+
+    try:
+        # Connect to the database
+        conn = psycopg2.connect(
+            host="aws-0-us-west-1.pooler.supabase.com",
+            port=6543,
+            database="postgres",
+            user="postgres.dznwitnvhigmzjagvavn",
+            password="Football1!"
+        )
+        cursor = conn.cursor()
+
+        # Iterate through the parsed DataFrame and execute updates
+        for _, row in parsed_df.iterrows():
+            play_type = normalize_string(row['Play_Type'])
+            primary_player = normalize_string(row['Primary_Player'])
+            result = normalize_string(row['Result'])
+            yards = row['Yards'] if pd.notnull(row['Yards']) else None
+
+            # Prepare data for the update query
+            data = (play_type, primary_player, yards, result, row['drivedetailid'])
+
+            try:
+                print(f"Updating record: {data}")
+                cursor.execute(update_query, data)
+                print(f"Successfully updated drivedetailid: {row['drivedetailid']}")
+            except Exception as row_error:
+                print(f"Failed to update drivedetailid {row['drivedetailid']}: {row_error}")
+
+        # Commit the transaction
+        conn.commit()
+        print("Database commit executed.")
+
+    except Exception as main_error:
+        # Rollback transaction in case of error
+        conn.rollback()
+        print(f"An error occurred during the update process: {main_error}")
+
+    finally:
+        # Ensure resources are closed
+        cursor.close()
+        conn.close()
+        print("Database connection closed.")
 
 
 
