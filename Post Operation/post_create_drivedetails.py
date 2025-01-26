@@ -3,6 +3,7 @@ from sqlalchemy import create_engine
 import pandas as pd
 import sys
 import re
+import logging
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 
@@ -16,8 +17,7 @@ WHERE play_type IS NULL
   AND detail NOT LIKE '%%Timeout%%'
   AND detail NOT LIKE '%%spike%%'
   AND detail NOT LIKE '%%onside%%'
-  AND detail NOT LIKE '%%--%%'
-LIMIT 10;
+  AND detail NOT LIKE '%%--%%';
 
 """
 tables_df = execute_query(query)
@@ -93,30 +93,36 @@ for _, row in tables_df.iterrows():
 # Convert parsed results into a Pandas DataFrame
 parsed_df = pd.DataFrame(parsed_results)
 
+# Normalize column names to lowercase to match database schema
+parsed_df.columns = parsed_df.columns.str.lower()
+
+# Export the DataFrame to Excel for testing purposes (optional)
 output_file = "parsed_test_results.xlsx"
 parsed_df.to_excel(output_file, index=False)
 print(f"Parsed test results exported to {output_file}")
 
-
 # Step 4: Update the database
-
-# Function to normalize string fields
 def normalize_string(value):
+    """
+    Normalize string values by stripping whitespace.
+    """
     if value and isinstance(value, str):
-        return value.strip().encode('utf-8', errors='ignore').decode('utf-8', errors='ignore')
+        return value.strip()
     return value
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s: %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
 
 def update_database(parsed_df):
     """
     Update the database with parsed data.
     """
     update_query = """
-        UPDATE stats.drivedetails
-        SET play_type = %s,
-            primary_player = %s,
-            yards = %s,
-            result = %s
-        WHERE drivedetailid = %s;
+    UPDATE stats.drivedetails 
+    SET play_type = %s,
+        primary_player = %s,
+        yards = %s,
+        result = %s
+    WHERE drivedetailid = %s;
     """
 
     try:
@@ -132,42 +138,37 @@ def update_database(parsed_df):
 
         # Iterate through the parsed DataFrame and execute updates
         for _, row in parsed_df.iterrows():
-            play_type = normalize_string(row['Play_Type'])
-            primary_player = normalize_string(row['Primary_Player'])
-            result = normalize_string(row['Result'])
-            yards = row['Yards'] if pd.notnull(row['Yards']) else None
+            play_type = normalize_string(row['play_type'])
+            primary_player = normalize_string(row['primary_player'])
+            result = normalize_string(row['result'])
+            yards = row['yards'] if pd.notnull(row['yards']) else None
 
             # Prepare data for the update query
             data = (play_type, primary_player, yards, result, row['drivedetailid'])
 
             try:
-                print(f"Updating record: {data}")
+                logging.info(f"Updating record: {data}")
                 cursor.execute(update_query, data)
-                print(f"Successfully updated drivedetailid: {row['drivedetailid']}")
+                logging.info(f"Successfully updated drivedetailid: {row['drivedetailid']}")
             except Exception as row_error:
-                print(f"Failed to update drivedetailid {row['drivedetailid']}: {row_error}")
+                logging.error(f"Failed to update drivedetailid {row['drivedetailid']}: {row_error}")
 
         # Commit the transaction
         conn.commit()
-        print("Database commit executed.")
+        logging.info("Database commit executed.")
 
     except Exception as main_error:
         # Rollback transaction in case of error
         conn.rollback()
-        print(f"An error occurred during the update process: {main_error}")
+        logging.error(f"An error occurred during the update process: {main_error}")
 
     finally:
         # Ensure resources are closed
-        cursor.close()
-        conn.close()
-        print("Database connection closed.")
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+        logging.info("Database connection closed.")
 
-
-
-
-
-
-
-
-
-
+# Directly update the database with the limited query results
+update_database(parsed_df)
