@@ -141,13 +141,47 @@ def get_sql_type(dtype):
         return 'TEXT'
 
 @task
+def check_existing_records(df, target_table, conn):
+    """Check for existing records in the database based on gamesummaryid."""
+    existing_records = set()
+    
+    with conn.cursor() as cursor:
+        # Get all existing gamesummaryids for the dataframe's season and week
+        game_ids = tuple(df['gamesummaryid'].unique())
+        if game_ids:
+            cursor.execute(f"""
+                SELECT gamesummaryid 
+                FROM stats.{target_table} 
+                WHERE gamesummaryid IN %s
+            """, (game_ids,))
+            existing_records = {row[0] for row in cursor.fetchall()}
+    
+    if existing_records:
+        duplicate_games = df[df['gamesummaryid'].isin(existing_records)]
+        error_message = (
+            f"Found {len(existing_records)} existing records:\n"
+            f"Game IDs: {sorted(existing_records)}\n"
+            f"Details:\n{duplicate_games[['gamesummaryid', 'season', 'week', 'awayteamid', 'hometeamid']].to_string()}"
+        )
+        raise ValueError(error_message)
+    
+    return len(existing_records) == 0
+
+@task
 def load_to_postgres(dataframes, target_table):
-    """Load transformed data into PostgreSQL, adding missing columns dynamically."""
+    """Load transformed data into PostgreSQL, checking for duplicates first."""
     try:
         with psycopg2.connect(**DB_PARAMS) as conn:
             conn.autocommit = False
-            with conn.cursor() as cursor:
-                for file_name, df in dataframes.items():
+            
+            for file_name, df in dataframes.items():
+                print(f"Processing file: {file_name}")
+                
+                # Check for existing records before proceeding
+                if 'gamesummaryid' in df.columns:
+                    check_existing_records(df, target_table, conn)
+                
+                with conn.cursor() as cursor:
                     # Check for existing columns
                     cursor.execute(f"""
                         SELECT column_name
@@ -193,13 +227,15 @@ def load_to_postgres(dataframes, target_table):
                     # Drop temp table
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
 
-                # Commit all changes
+                # Commit after each file is processed
                 conn.commit()
-    except psycopg2.errors.UniqueViolation as e:
-        print(f"Unique constraint violation: {e}")
+                print(f"Successfully loaded {len(df)} records from {file_name}")
+                
+    except ValueError as e:
+        print(f"Duplicate records found: {e}")
         if 'conn' in locals():
             conn.rollback()
-        raise RuntimeError("Conflict detected. Stopping script.")
+        raise
     except Exception as e:
         print(f"Error loading data to PostgreSQL: {e}")
         if 'conn' in locals():
@@ -222,7 +258,7 @@ def expected_points_etl(base_path, season, week):
 if __name__ == "__main__":
     base_directory = r"C:\\NFLStats\\data"
     years_to_process = [2024]
-    weeks_to_process = list(range(14, 15))
+    weeks_to_process = list(range(20, 21))
 
     for year in years_to_process:
         for week in weeks_to_process:

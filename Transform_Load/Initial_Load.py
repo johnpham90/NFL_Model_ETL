@@ -656,7 +656,7 @@ if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
     years_to_process = ["2024"]  # Add more years as needed
-    weeks_to_process = list(range(14, 15))  # Weeks 1-22
+    weeks_to_process = list(range(21, 22))  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(

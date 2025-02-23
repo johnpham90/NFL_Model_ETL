@@ -17,39 +17,64 @@ def run_sql_updates():
     # Extracts spread, and favorite team from vegas_line. Then determine which team covered.
     updates = [
         """
-        UPDATE stats.gamesummary
-        SET spread = CASE 
-                        WHEN vegas_line = 'Pick' THEN 0
-                        ELSE SUBSTRING(vegas_line FROM '.*?([-+]?\d+(\.\d+)?)$')::NUMERIC
-                    END;
-        """,
-        """
-        UPDATE stats.gamesummary AS gs
-        SET spreadfavoriteteam = 
-          CASE
-            WHEN gs.vegas_line = 'Pick' THEN 'Pick'
-            WHEN SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') IN ('Washington Redskins', 'Washington Football Team')
-                 THEN (SELECT teamid FROM stats.nflteams WHERE teamname = 'Washington Commanders')
-            ELSE (
-              SELECT teamid
-              FROM stats.nflteams AS nt
-              WHERE SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') = nt.teamname
-            )
-          END;
-        """,
-        """
-        UPDATE stats.gamesummary AS gs
-        SET spreadteamcovered = 
-            CASE
-                WHEN gs.vegas_line = 'Pick' THEN 'Pick'
-                WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) > gs.homescore THEN gs.awayteamid
-                WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) > gs.awayscore THEN gs.hometeamid
-                WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) = gs.homescore THEN 'Push'
-                WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) = gs.awayscore THEN 'Push'
-                WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) < gs.homescore THEN gs.hometeamid
-                WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) < gs.awayscore THEN gs.awayteamid
-                ELSE NULL
+        
+-- Extracts the spread from vegas_lin
+UPDATE stats.gamesummary
+SET spread = CASE 
+                WHEN vegas_line = 'Pick' THEN 0
+                ELSE SUBSTRING(vegas_line FROM '.*?([-+]?\d+(\.\d+)?)$')::NUMERIC
             END;
+
+-- extracts the spread favorite team from vegas_line
+
+UPDATE stats.gamesummary AS gs
+SET spreadfavoriteteam = 
+  CASE
+    WHEN gs.vegas_line = 'Pick' THEN 'Pick'
+    WHEN SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') IN ('Washington Redskins', 'Washington Football Team')
+         THEN (SELECT teamid FROM stats.nflteams WHERE teamname = 'Washington Commanders')
+    ELSE (
+      SELECT teamid
+      FROM stats.nflteams AS nt
+      WHERE SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') = nt.teamname
+    )
+  END
+
+  -- determine which team covered
+UPDATE stats.gamesummary AS gs
+SET spreadteamcovered = 
+    CASE
+        -- If vegas_line is 'Pick', set spreadteamcovered to 'Pick'
+        WHEN gs.vegas_line = 'Pick' THEN 'Pick'
+        
+        -- If the favorite is the away team and they covered
+        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) > gs.homescore THEN gs.awayteamid
+        
+        -- If the favorite is the home team and they covered
+        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) > gs.awayscore THEN gs.hometeamid
+        
+        -- If it's a push (adjusted favorite score equals the opposing team's score)
+        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) = gs.homescore THEN 'Push'
+        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) = gs.awayscore THEN 'Push'
+        
+        -- If the non-favorite covered the spread
+        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) < gs.homescore THEN gs.hometeamid
+        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) < gs.awayscore THEN gs.awayteamid
+        
+        -- Default: No team covered
+        ELSE NULL
+    END;
+
+
+-- determine the over under results
+UPDATE stats.gamesummary
+SET overunderresults = 
+    CASE
+        WHEN (awayscore + homescore) > over_under THEN 'Over'
+        WHEN (awayscore + homescore) < over_under THEN 'Under'
+        WHEN (awayscore + homescore) = over_under THEN 'Push'
+        ELSE NULL
+    END;
         """
     ]
 

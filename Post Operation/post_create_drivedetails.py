@@ -96,11 +96,6 @@ parsed_df = pd.DataFrame(parsed_results)
 # Normalize column names to lowercase to match database schema
 parsed_df.columns = parsed_df.columns.str.lower()
 
-# Export the DataFrame to Excel for testing purposes (optional)
-output_file = "parsed_test_results.xlsx"
-parsed_df.to_excel(output_file, index=False)
-print(f"Parsed test results exported to {output_file}")
-
 # Step 4: Update the database
 def normalize_string(value):
     """
