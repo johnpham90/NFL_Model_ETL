@@ -17,7 +17,12 @@ WHERE play_type IS NULL
   AND detail NOT LIKE '%%Timeout%%'
   AND detail NOT LIKE '%%spike%%'
   AND detail NOT LIKE '%%onside%%'
-  AND detail NOT LIKE '%%--%%';
+  AND detail NOT LIKE '%%--%%'
+  AND detail NOT Like '%%intercepted%%'
+  AND detail NOT Like '%%challenged%%'
+  Limit 3000;
+
+
 
 """
 tables_df = execute_query(query)
@@ -71,8 +76,10 @@ def parse_play_details(detail, yards, current_result=None):
         if play_info['Yards'] is not None:
             if play_info['Yards'] > 0:
                 play_info['Result'] = 'Gain'
-            elif play_info['Yards'] <= 0:
+            else:  # yards <= 0
                 play_info['Result'] = 'No Gain'
+        else:  # yards is None
+            play_info['Result'] = 'No Gain'
 
     return play_info
 
