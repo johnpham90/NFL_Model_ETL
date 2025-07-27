@@ -38,7 +38,7 @@ WITH time_calculations AS (
             ELSE 900
         END AS max_time_seconds
     FROM stats.drivestats
-    WHERE gamesummaryid = 'gs-202302CLEPIT'
+    WHERE gamesummaryid = 'gs-202301ARIWAS'
 ),
 calculated_time_end AS (
     SELECT 
