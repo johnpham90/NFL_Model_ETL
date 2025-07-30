@@ -260,7 +260,7 @@ def main():
     # backfill_weeks_from_bye_all()
     
     # Option 2: Process single season for testing  
-    backfill_single_season(2004)
+    backfill_single_season(2024)
     
     # Option 3: Verify results
     # verify_results(2023)

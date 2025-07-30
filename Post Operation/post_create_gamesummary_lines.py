@@ -1,4 +1,4 @@
-from prefect import task, Flow
+from prefect import task, flow
 import psycopg2
 from contextlib import closing
 
@@ -14,81 +14,108 @@ DB_CONFIG = {
 # Task to execute SQL updates
 @task
 def run_sql_updates():
-    # Extracts spread, and favorite team from vegas_line. Then determine which team covered.
+    # Extracts spread, favorite team from vegas_line, and determines which team covered
     updates = [
+        # Extract the spread from vegas_line
         """
+        UPDATE stats.gamesummary
+        SET spread = CASE 
+                        WHEN vegas_line = 'Pick' THEN 0
+                        ELSE SUBSTRING(vegas_line FROM '.*?([-+]?\d+(\.\d+)?)$')::NUMERIC
+                    END
+        WHERE vegas_line IS NOT NULL;
+        """,
         
--- Extracts the spread from vegas_lin
-UPDATE stats.gamesummary
-SET spread = CASE 
-                WHEN vegas_line = 'Pick' THEN 0
-                ELSE SUBSTRING(vegas_line FROM '.*?([-+]?\d+(\.\d+)?)$')::NUMERIC
-            END;
-
--- extracts the spread favorite team from vegas_line
-
-UPDATE stats.gamesummary AS gs
-SET spreadfavoriteteam = 
-  CASE
-    WHEN gs.vegas_line = 'Pick' THEN 'Pick'
-    WHEN SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') IN ('Washington Redskins', 'Washington Football Team')
-         THEN (SELECT teamid FROM stats.nflteams WHERE teamname = 'Washington Commanders')
-    ELSE (
-      SELECT teamid
-      FROM stats.nflteams AS nt
-      WHERE SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') = nt.teamname
-    )
-  END
-
-  -- determine which team covered
-UPDATE stats.gamesummary AS gs
-SET spreadteamcovered = 
-    CASE
-        -- If vegas_line is 'Pick', set spreadteamcovered to 'Pick'
-        WHEN gs.vegas_line = 'Pick' THEN 'Pick'
+        # Extract the spread favorite team from vegas_line
+        """
+        UPDATE stats.gamesummary AS gs
+        SET spreadfavoriteteam = 
+          CASE
+            WHEN gs.vegas_line = 'Pick' THEN 'Pick'
+            WHEN SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') IN ('Washington Redskins', 'Washington Football Team')
+                 THEN (SELECT teamid FROM stats.nflteams WHERE teamname = 'Washington Commanders')
+            ELSE (
+              SELECT teamid
+              FROM stats.nflteams AS nt
+              WHERE SUBSTRING(gs.vegas_line FROM '^(.*) -[-+]?\d+(\.\d+)?$') = nt.teamname
+            )
+          END
+        WHERE vegas_line IS NOT NULL;
+        """,
         
-        -- If the favorite is the away team and they covered
-        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) > gs.homescore THEN gs.awayteamid
+        # Determine which team covered the spread
+        """
+        UPDATE stats.gamesummary AS gs
+        SET spreadteamcovered = 
+            CASE
+                -- If vegas_line is 'Pick', determine winner straight up
+                WHEN gs.vegas_line = 'Pick' THEN 
+                    CASE 
+                        WHEN gs.awayscore > gs.homescore THEN gs.awayteamid
+                        WHEN gs.homescore > gs.awayscore THEN gs.hometeamid
+                        ELSE 'Push'
+                    END
+                
+                -- If the favorite is the away team
+                WHEN gs.spreadfavoriteteam = gs.awayteamid THEN
+                    CASE
+                        WHEN (gs.awayscore - gs.spread) > gs.homescore THEN gs.awayteamid
+                        WHEN (gs.awayscore - gs.spread) = gs.homescore THEN 'Push'
+                        ELSE gs.hometeamid
+                    END
+                
+                -- If the favorite is the home team
+                WHEN gs.spreadfavoriteteam = gs.hometeamid THEN
+                    CASE
+                        WHEN (gs.homescore - gs.spread) > gs.awayscore THEN gs.hometeamid
+                        WHEN (gs.homescore - gs.spread) = gs.awayscore THEN 'Push'
+                        ELSE gs.awayteamid
+                    END
+                
+                -- Default: No team covered
+                ELSE NULL
+            END
+        WHERE vegas_line IS NOT NULL 
+          AND awayscore IS NOT NULL 
+          AND homescore IS NOT NULL 
+          AND spread IS NOT NULL;
+        """,
         
-        -- If the favorite is the home team and they covered
-        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) > gs.awayscore THEN gs.hometeamid
-        
-        -- If it's a push (adjusted favorite score equals the opposing team's score)
-        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) = gs.homescore THEN 'Push'
-        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) = gs.awayscore THEN 'Push'
-        
-        -- If the non-favorite covered the spread
-        WHEN gs.spreadfavoriteteam = gs.awayteamid AND (gs.awayscore + gs.spread) < gs.homescore THEN gs.hometeamid
-        WHEN gs.spreadfavoriteteam = gs.hometeamid AND (gs.homescore + gs.spread) < gs.awayscore THEN gs.awayteamid
-        
-        -- Default: No team covered
-        ELSE NULL
-    END;
-
-
--- determine the over under results
-UPDATE stats.gamesummary
-SET overunderresults = 
-    CASE
-        WHEN (awayscore + homescore) > over_under THEN 'Over'
-        WHEN (awayscore + homescore) < over_under THEN 'Under'
-        WHEN (awayscore + homescore) = over_under THEN 'Push'
-        ELSE NULL
-    END;
+        # Determine the over/under results
+        """
+        UPDATE stats.gamesummary
+        SET overunderresults = 
+            CASE
+                WHEN (awayscore + homescore) > over_under THEN 'Over'
+                WHEN (awayscore + homescore) < over_under THEN 'Under'
+                WHEN (awayscore + homescore) = over_under THEN 'Push'
+                ELSE NULL
+            END
+        WHERE over_under IS NOT NULL 
+          AND awayscore IS NOT NULL 
+          AND homescore IS NOT NULL;
         """
     ]
 
     # Connect to the database and execute updates
-    with closing(psycopg2.connect(**DB_CONFIG)) as conn:
-        with conn.cursor() as cursor:
-            for query in updates:
-                cursor.execute(query)
-            conn.commit()
+    try:
+        with closing(psycopg2.connect(**DB_CONFIG)) as conn:
+            with conn.cursor() as cursor:
+                for i, query in enumerate(updates, 1):
+                    print(f"Executing update {i}...")
+                    cursor.execute(query)
+                    print(f"Update {i} completed. Rows affected: {cursor.rowcount}")
+                conn.commit()
+                print("All updates committed successfully!")
+    except Exception as e:
+        print(f"Error executing SQL updates: {e}")
+        raise
 
 # Prefect flow
-with Flow("Run SQL Updates") as flow:
+@flow(name="Run SQL Updates")
+def sql_update_flow():
     run_sql_updates()
 
 # Run the flow
 if __name__ == "__main__":
-    flow.run()
+    sql_update_flow()

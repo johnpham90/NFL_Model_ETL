@@ -140,6 +140,6 @@ def build_bye_week_flow(season: int):
 
 
 if __name__ == "__main__":
-        season = 2005
+        season = 2024
         print(f"\n🏈 Processing bye weeks for {season}")
         build_bye_week_flow(season)

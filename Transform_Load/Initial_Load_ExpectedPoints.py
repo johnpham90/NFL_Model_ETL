@@ -258,7 +258,7 @@ def expected_points_etl(base_path, season, week):
 if __name__ == "__main__":
     base_directory = r"C:\\NFLStats\\data"
     years_to_process = [2024]
-    weeks_to_process = list(range(14, 15))
+    weeks_to_process = list(range(22, 23))
 
     for year in years_to_process:
         for week in weeks_to_process:
