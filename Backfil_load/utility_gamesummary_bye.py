@@ -18,7 +18,7 @@ def pull_games_season(season: int) -> pd.DataFrame:
         SELECT week, hometeamid, awayteamid, season
         FROM stats.gamesummary
         WHERE season = :season
-          AND week BETWEEN 1 AND 17
+          AND week BETWEEN 1 AND 18
     """)
     df = pd.read_sql_query(query, engine, params={"season": season})
     return df
