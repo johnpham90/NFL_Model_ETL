@@ -120,4 +120,4 @@ def run_game_days_backfill(season: int):
     update_days_in_db(df)
 
 if __name__ == "__main__":
-    run_game_days_backfill(season=2024)
+    run_game_days_backfill(season=2023)
