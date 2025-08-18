@@ -51,6 +51,19 @@ def load_snap_starters_files(base_path, year, week):
 
                 # Standardize column names: lowercase and remove spaces
                 df.columns = df.columns.str.lower().str.replace(' ', '').str.rstrip('.')
+                
+                # Handle playerid column - ensure it's treated as text
+                if 'playerid' in df.columns:
+                    df['playerid'] = df['playerid'].astype(str)
+                    df['playerid'] = df['playerid'].replace('nan', None)
+
+                # Handle playerid column specifically - ensure it's treated as text
+                if 'playerid' in df.columns:
+                    # Convert to string and handle NaN values
+                    df['playerid'] = df['playerid'].astype(str)
+                    df['playerid'] = df['playerid'].replace('nan', None)
+                    print(f"  Player ID column found and processed")
+                    print(f"  Sample Player IDs: {df['playerid'].dropna().head(3).tolist()}")
 
                 key_name = os.path.splitext(file_name)[0]
                 dataframes[key_name] = df
@@ -93,10 +106,23 @@ def assign_gamesummary_ids(dataframes):
 
     return dataframes
 
-def get_sql_type(dtype):
+def get_sql_type(dtype, column_name=None):
     """
-    Map pandas dtypes to PostgreSQL data types
+    Map pandas dtypes to PostgreSQL data types with special handling for specific columns
     """
+    # Special handling for specific columns
+    if column_name == 'playerid':
+        return 'VARCHAR(20)'  # Player IDs are typically short alphanumeric strings
+    elif column_name == 'gamesummaryid':
+        return 'VARCHAR(50)'  # Game summary IDs can be longer
+    elif column_name in ['teamid', 'hometeamid', 'awayteamid']:
+        return 'VARCHAR(10)'  # Team IDs are short
+    elif column_name in ['pos']:
+        return 'VARCHAR(10)'  # Position codes are short
+    elif column_name == 'player':
+        return 'VARCHAR(100)'  # Player names can be longer
+    
+    # Default dtype mapping
     if pd.api.types.is_integer_dtype(dtype):
         return 'INTEGER'
     elif pd.api.types.is_float_dtype(dtype):
@@ -127,6 +153,36 @@ def add_missing_columns(cursor, table_name, df):
             sql_type = get_sql_type(df[col].dtype)
             alter_table_sql = f'ALTER TABLE stats."{table_name}" ADD COLUMN "{col}" {sql_type}'
             cursor.execute(alter_table_sql)
+            print(f"  Added column: {col} ({sql_type})")
+
+def clean_data_for_postgres(df):
+    """
+    Clean and prepare DataFrame for PostgreSQL insertion
+    """
+    df_copy = df.copy()
+    
+    # Handle numeric columns
+    for col in df_copy.columns:
+        if df_copy[col].dtype == 'float64':
+            # Check if this should be an integer column
+            if col in ['off_num', 'def_num', 'st_num', 'season', 'week']:
+                # Fill NaN with 0 and convert to int
+                df_copy[col] = df_copy[col].fillna(0).astype(int)
+            else:
+                # For percentage columns, keep as float but handle NaN
+                df_copy[col] = df_copy[col].fillna(None)
+    
+    # Handle text columns - replace empty strings and 'nan' with None
+    text_columns = ['player', 'playerid', 'pos', 'teamid', 'hometeamid', 'awayteamid', 'gamesummaryid']
+    for col in text_columns:
+        if col in df_copy.columns:
+            # Replace empty strings and 'nan' with None
+            df_copy[col] = df_copy[col].replace(['', 'nan', 'None'], None)
+            # Ensure string type for non-null values
+            df_copy[col] = df_copy[col].astype(str)
+            df_copy[col] = df_copy[col].replace('nan', None)
+    
+    return df_copy
 
 def load_table_data(cursor, table_name, df):
     """
@@ -144,17 +200,12 @@ def load_table_data(cursor, table_name, df):
         (LIKE stats."{table_name}" INCLUDING ALL)
     """)
 
-    # Convert numeric columns appropriately
-    df_copy = df.copy()
-    for col in df_copy.columns:
-        if df_copy[col].dtype == 'float64':
-            # Check if this should be an integer column
-            if col in ['off_num', 'def_num', 'st_num', 'season', 'week']:
-                df_copy[col] = df_copy[col].fillna(0).astype(int)
+    # Clean and prepare data
+    df_clean = clean_data_for_postgres(df)
 
     # Copy data to temp table
     output = StringIO()
-    df_copy.to_csv(output, sep='\t', header=False, index=False, na_rep='\\N')
+    df_clean.to_csv(output, sep='\t', header=False, index=False, na_rep='\\N')
     output.seek(0)
     
     # For copy_from, use the table name without schema
@@ -162,11 +213,11 @@ def load_table_data(cursor, table_name, df):
         file=output,
         table=temp_table,
         null='\\N',
-        columns=df_copy.columns
+        columns=df_clean.columns
     )
 
     # Insert data from temp to target table
-    columns_quoted = [f'"{col}"' for col in df_copy.columns]
+    columns_quoted = [f'"{col}"' for col in df_clean.columns]
     columns_str = ', '.join(columns_quoted)
     
     cursor.execute(f"""
@@ -177,6 +228,43 @@ def load_table_data(cursor, table_name, df):
 
     # Clean up temp table
     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
+
+def validate_data_before_load(df, table_type):
+    """
+    Validate data before loading to database
+    """
+    print(f"\n🔍 Validating {table_type} data...")
+    
+    # Check for required columns
+    if table_type == 'Starters':
+        required_cols = ['player', 'pos', 'teamid', 'season', 'week']
+    else:  # Snap_Counts
+        required_cols = ['player', 'pos', 'teamid', 'season', 'week']
+    
+    missing_cols = [col for col in required_cols if col not in df.columns]
+    if missing_cols:
+        print(f"❌ Missing required columns: {missing_cols}")
+        return False
+    
+    # Check for playerid column and validate format
+    if 'playerid' in df.columns:
+        non_null_playerids = df['playerid'].dropna()
+        print(f"  Player IDs found: {len(non_null_playerids)} non-null out of {len(df)} total records")
+        
+        if len(non_null_playerids) > 0:
+            # Check for typical player ID format (e.g., "MahoPa00")
+            sample_ids = non_null_playerids.head(5).tolist()
+            print(f"  Sample Player IDs: {sample_ids}")
+            
+            # Basic validation - should be alphanumeric and reasonable length
+            for pid in sample_ids:
+                if not isinstance(pid, str) or len(pid) < 4 or len(pid) > 20:
+                    print(f"  ⚠️  Potentially invalid Player ID format: {pid}")
+    else:
+        print(f"  ⚠️  No playerid column found in {table_type}")
+    
+    print(f"✅ Data validation complete for {table_type}")
+    return True
 
 def load_to_postgres(dataframes, year, week):
     """
@@ -217,6 +305,11 @@ def load_to_postgres(dataframes, year, week):
                     print(f"\n📊 Processing {df_name} -> stats.{target_table}")
                     print(f"   DataFrame shape: {df.shape}")
                     print(f"   DataFrame columns: {list(df.columns)}")
+                    
+                    # Validate data before loading
+                    if not validate_data_before_load(df, table_type):
+                        print(f"❌ Data validation failed for {table_type}, skipping...")
+                        continue
                     
                     # Check and add missing columns first
                     add_missing_columns(cursor, target_table, df)
