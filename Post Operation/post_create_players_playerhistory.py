@@ -1,7 +1,14 @@
 import pandas as pd
 import re
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from typing import List
+
+# --- ensure pandas options tree is healthy (fix iterrows crash path) ---
+try:
+    _ = pd.get_option("mode.data_manager")
+except Exception:
+    import pandas._config.config as _pdconf
+    _pdconf.reset_option("mode.*")
 
 # Database connection parameters
 DB_PARAMS = {
@@ -15,6 +22,11 @@ DB_PARAMS = {
 # SQLAlchemy connection string
 CONN_STR = f"postgresql+psycopg2://{DB_PARAMS['user']}:{DB_PARAMS['password']}@{DB_PARAMS['host']}:{DB_PARAMS['port']}/{DB_PARAMS['database']}"
 engine = create_engine(CONN_STR)
+
+# --- helper to read SQL safely with SQLAlchemy 2.x + pandas 2.x ---
+def read_sql(query: str) -> pd.DataFrame:
+    with engine.connect() as conn:
+        return pd.read_sql_query(text(query), conn)
 
 def normalize_position_group(position: str) -> str:
     """
@@ -106,21 +118,34 @@ def collect_all_player_data(season_range: List[int]) -> pd.DataFrame:
                    COALESCE(off_num, 0) as off_num,
                    COALESCE(def_num, 0) as def_num, 
                    COALESCE(st_num, 0) as st_num,
-                   COALESCE(off_pct, 0) as off_pct,
-                   COALESCE(def_pct, 0) as def_pct,
-                   COALESCE(st_pct, 0) as st_pct
+                   COALESCE(NULLIF(REPLACE(off_pct::text, '%',''), ''), '0') as off_pct_clean,
+                   COALESCE(NULLIF(REPLACE(def_pct::text, '%',''), ''), '0') as def_pct_clean,
+                   COALESCE(NULLIF(REPLACE(st_pct::text, '%',''), ''), '0') as st_pct_clean
             FROM stats.snapcounts 
             WHERE season = {season} AND playerid IS NOT NULL
             ORDER BY playerid, week;
             """
-            df = pd.read_sql(snapcounts_query, engine)
-            if not df.empty:
-                df['data_source'] = 'snapcounts'
-                df['total_snaps'] = df['off_num'] + df['def_num'] + df['st_num']
-                # Convert percentage strings to floats (remove % sign if present)
-                for pct_col in ['off_pct', 'def_pct', 'st_pct']:
-                    df[pct_col] = df[pct_col].astype(str).str.replace('%', '').astype(float)
-                all_data.append(df)
+            
+            try:
+                df = read_sql(snapcounts_query)
+                
+                if not df.empty:
+                    df['data_source'] = 'snapcounts'
+                    df['total_snaps'] = df['off_num'] + df['def_num'] + df['st_num']
+                    
+                    # Convert the cleaned percentage strings to floats
+                    df['off_pct'] = pd.to_numeric(df['off_pct_clean'], errors='coerce').fillna(0.0)
+                    df['def_pct'] = pd.to_numeric(df['def_pct_clean'], errors='coerce').fillna(0.0)
+                    df['st_pct'] = pd.to_numeric(df['st_pct_clean'], errors='coerce').fillna(0.0)
+                    
+                    # Drop the temporary columns
+                    df = df.drop(['off_pct_clean', 'def_pct_clean', 'st_pct_clean'], axis=1)
+                    
+                    all_data.append(df)
+            except Exception as e:
+                print(f"   ⚠️  Error reading snapcounts for season {season}: {e}")
+                continue
+                
         else:
             # Use starters for legacy era
             starters_query = f"""
@@ -129,17 +154,23 @@ def collect_all_player_data(season_range: List[int]) -> pd.DataFrame:
             WHERE season = {season} AND playerid IS NOT NULL
             ORDER BY playerid, week;
             """
-            df = pd.read_sql(starters_query, engine)
-            if not df.empty:
-                df['data_source'] = 'starters'
-                df['total_snaps'] = 0
-                df['off_num'] = 0
-                df['def_num'] = 0
-                df['st_num'] = 0
-                df['off_pct'] = 0.0
-                df['def_pct'] = 0.0
-                df['st_pct'] = 0.0
-                all_data.append(df)
+            
+            try:
+                df = read_sql(starters_query)
+                
+                if not df.empty:
+                    df['data_source'] = 'starters'
+                    df['total_snaps'] = 0
+                    df['off_num'] = 0
+                    df['def_num'] = 0
+                    df['st_num'] = 0
+                    df['off_pct'] = 0.0
+                    df['def_pct'] = 0.0
+                    df['st_pct'] = 0.0
+                    all_data.append(df)
+            except Exception as e:
+                print(f"   ⚠️  Error reading starters for season {season}: {e}")
+                continue
     
     if not all_data:
         print("❌ No data found for any season")
@@ -179,34 +210,46 @@ def build_player_table(df: pd.DataFrame) -> pd.DataFrame:
     Build the player table with one record per unique playerid.
     """
     print("🏃 Building player table...")
-    
-    # Get the most recent record for each player to determine current status
-    player_latest = df.sort_values(['playerid', 'season', 'week']).groupby('playerid').tail(1)
-    
-    # Get first and last seasons
-    player_seasons = df.groupby('playerid')['season'].agg(['min', 'max']).reset_index()
-    player_seasons.columns = ['playerid', 'first_season', 'last_season']
-    
-    # Get most common position for each player
-    player_positions = df.groupby('playerid')['position_group'].agg(lambda x: x.mode().iloc[0] if not x.mode().empty else 'UNKNOWN').reset_index()
-    player_positions.columns = ['playerid', 'current_position']
-    
-    # Build player table
-    players = player_latest[['playerid', 'player', 'teamid']].copy()
-    players.columns = ['playerid', 'playername', 'current_teamid']
-    
-    # Merge additional info
-    players = players.merge(player_seasons, on='playerid')
-    players = players.merge(player_positions, on='playerid')
-    
-    # Determine player status based on last season
-    current_year = max(df['season'])
-    players['player_status'] = players['last_season'].apply(
-        lambda x: 'ACTIVE' if x >= current_year - 1 else 'RETIRED'
+
+    # Most recent record per player
+    player_latest = (
+        df.sort_values(['playerid', 'season', 'week'])
+          .groupby('playerid')
+          .tail(1)
     )
-    
+
+    # First/last seasons
+    player_seasons = (
+        df.groupby('playerid')['season']
+          .agg(['min', 'max'])
+          .reset_index()
+          .rename(columns={'min': 'first_season', 'max': 'last_season'})
+    )
+
+    # Most common position
+    player_positions = (
+        df.groupby('playerid')['position_group']
+          .agg(lambda x: x.mode().iloc[0] if not x.mode().empty else 'UNKNOWN')
+          .reset_index()
+          .rename(columns={'position_group': 'current_position'})
+    )
+
+    # Base table
+    players = (
+        player_latest[['playerid', 'player', 'teamid']]
+        .rename(columns={'player': 'playername', 'teamid': 'current_teamid'})
+        .merge(player_seasons, on='playerid')
+        .merge(player_positions, on='playerid')
+    )
+
+    # Current season snapshot
+    current_year = int(df['season'].max())
+    active_ids = set(df.loc[df['season'] == current_year, 'playerid'].unique())
+
+    # Status: ACTIVE if they appear in current season; else INACTIVE
+    players['player_status'] = players['playerid'].isin(active_ids).map({True: 'ACTIVE', False: 'INACTIVE'})
+
     print(f"   ✅ Built player table with {len(players)} unique players")
-    
     return players
 
 def build_player_history_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -252,36 +295,28 @@ def build_player_history_table(df: pd.DataFrame) -> pd.DataFrame:
         how='left'
     )
     
-    # Calculate games started for modern era (where we have starters data)
     print("   📋 Calculating games started...")
     
-    for idx, row in player_history.iterrows():
-        playerid = row['playerid']
-        teamid = row['teamid']
-        season = row['season']
-        start_week = row['start_week']
-        end_week = row['end_week']
-        
-        if season >= 2012:
-            # Get starter data for this player-team-season
-            starters_query = f"""
-            SELECT DISTINCT week, gamesummaryid
-            FROM stats.starters 
-            WHERE playerid = '{playerid}' 
-            AND teamid = '{teamid}' 
-            AND season = {season}
-            AND week BETWEEN {start_week} AND {end_week}
-            """
-            try:
-                starters_df = pd.read_sql(starters_query, engine)
-                games_started = len(starters_df)
-            except:
-                games_started = 0
-        else:
-            # For legacy era, games played = games started
-            games_started = row['games_played']
-        
-        player_history.loc[idx, 'games_started'] = games_started
+    # Pull all starters for seasons present in df in ONE query
+    seasons = sorted(df['season'].unique().tolist())
+    season_list = ",".join(map(str, seasons))
+    starters_all = read_sql(f"""
+        SELECT playerid, teamid, season, week
+        FROM stats.starters
+        WHERE season IN ({season_list})
+    """)
+    starts = (
+        starters_all
+        .drop_duplicates(['playerid', 'teamid', 'season', 'week'])
+        .groupby(['playerid', 'teamid', 'season'])
+        .size()
+        .reset_index(name='games_started')
+    )
+    player_history = player_history.merge(starts, on=['playerid', 'teamid', 'season'], how='left')
+    player_history['games_started'] = player_history.apply(
+        lambda r: r['games_played'] if r['season'] < 2012 or pd.isna(r['games_started']) else r['games_started'],
+        axis=1
+    )
     
     print(f"   ✅ Built player history table with {len(player_history)} player-team-season records")
     
@@ -297,7 +332,7 @@ def get_existing_players() -> pd.DataFrame:
                player_status, first_season, last_season
         FROM stats.player
         """
-        existing_players = pd.read_sql(query, engine)
+        existing_players = read_sql(query)
         print(f"   📋 Found {len(existing_players)} existing players in database")
         return existing_players
     except Exception as e:
@@ -313,55 +348,50 @@ def get_existing_player_history(season_range: List[int]) -> pd.DataFrame:
         query = f"""
         SELECT playerid, teamid, season, playername, start_week, end_week,
                position, total_snaps, total_off_snaps, total_def_snaps, total_st_snaps,
-               avg_off_pct, avg_def_pct, avg_st_pct, games_played, games_started, trade_week, data_source
+               avg_off_pct, avg_deff_pct, avg_st_pct, games_played, games_started, trade_week, data_source
         FROM stats.playerhistory
         WHERE season IN ({season_list})
         """
-        existing_history = pd.read_sql(query, engine)
+        existing_history = read_sql(query)
         print(f"   📚 Found {len(existing_history)} existing player history records for these seasons")
         return existing_history
     except Exception as e:
         print(f"   ⚠️  Could not load existing player history: {e}")
         return pd.DataFrame()
 
-def update_player_table_incremental(new_players: pd.DataFrame, existing_players: pd.DataFrame) -> pd.DataFrame:
+def update_player_table_incremental(new_players: pd.DataFrame, existing_players: pd.DataFrame):
     """
     Update player table incrementally - only add new players or update existing ones.
     """
     print("🔄 Updating player table (INCREMENTAL MODE)...")
-    
+
     if existing_players.empty:
         print("   📝 No existing players - treating as full rebuild")
         return new_players
-    
-    # Find truly new players (playerids not in existing table)
+
     existing_playerids = set(existing_players['playerid'])
-    new_playerids = set(new_players['playerid'])
-    
     truly_new_players = new_players[~new_players['playerid'].isin(existing_playerids)]
     existing_players_to_update = new_players[new_players['playerid'].isin(existing_playerids)]
-    
-    print(f"   🆕 New players to add: {len(truly_new_players)}")
-    print(f"   🔄 Existing players to update: {len(existing_players_to_update)}")
-    
-    # For existing players, update their info (latest team, status, last season)
+
     updated_players = existing_players.copy()
-    
-    for _, new_player in existing_players_to_update.iterrows():
-        playerid = new_player['playerid']
-        
-        # Update the existing player record
-        mask = updated_players['playerid'] == playerid
-        updated_players.loc[mask, 'current_teamid'] = new_player['current_teamid']
-        updated_players.loc[mask, 'current_position'] = new_player['current_position']
-        updated_players.loc[mask, 'player_status'] = new_player['player_status']
-        updated_players.loc[mask, 'last_season'] = new_player['last_season']
-        
-        # Don't update first_season (keep the original)
-    
+
+    # Update the existing player record for those seen this season
+    for _, np in existing_players_to_update.iterrows():
+        mask = updated_players['playerid'] == np['playerid']
+        updated_players.loc[mask, 'current_teamid']   = np['current_teamid']
+        updated_players.loc[mask, 'current_position'] = np['current_position']
+        updated_players.loc[mask, 'player_status']    = np['player_status']   # from build_player_table
+        updated_players.loc[mask, 'last_season']      = np['last_season']
+        # keep first_season as-is
+
+    # 🔽 NEW: everyone NOT in this season's new_players becomes INACTIVE
+    active_ids_this_run = set(new_players['playerid'])
+    flip_inactive_mask = ~updated_players['playerid'].isin(active_ids_this_run)
+    updated_players.loc[flip_inactive_mask, 'player_status'] = 'INACTIVE'
+
     # Add truly new players
     final_players = pd.concat([updated_players, truly_new_players], ignore_index=True)
-    
+
     return final_players, truly_new_players, existing_players_to_update
 
 def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
@@ -385,7 +415,21 @@ def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
     # Step 2: Build player and history tables from new data
     new_players = build_player_table(all_data)
     new_player_history = build_player_history_table(all_data)
-    
+
+    # --- align to DB schema for playerhistory ---
+    # 1) rename avg_def_pct -> avg_deff_pct to match DB
+    if 'avg_def_pct' in new_player_history.columns:
+        new_player_history = new_player_history.rename(columns={'avg_def_pct': 'avg_deff_pct'})
+    # 2) cast int columns to nullable Int64 for int4 targets
+    int_cols = [
+        'season','games_played','games_started','total_snaps',
+        'total_off_snaps','total_def_snaps','total_st_snaps',
+        'start_week','end_week','trade_week'
+    ]
+    for c in int_cols:
+        if c in new_player_history.columns:
+            new_player_history[c] = new_player_history[c].astype('Int64')
+
     if mode == 'INCREMENTAL':
         # Step 3a: INCREMENTAL MODE - Load existing data and merge
         print(f"\n📋 Loading existing data for incremental update...")
@@ -399,21 +443,27 @@ def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
         # For player history - remove existing records for these seasons, then add new ones
         print(f"\n🔄 Updating player history (replacing data for seasons {min(season_range)}-{max(season_range)})...")
         
-        with engine.connect() as conn:
-            # Remove existing player history for these seasons
-            season_list = ','.join(map(str, season_range))
-            delete_query = f"DELETE FROM stats.playerhistory WHERE season IN ({season_list})"
-            conn.execute(delete_query)
-            conn.commit()
-            print(f"   🗑️  Removed existing player history for seasons {min(season_range)}-{max(season_range)}")
+        try:
+            with engine.connect() as conn:
+                # Remove existing player history for these seasons
+                season_list = ','.join(map(str, season_range))
+                delete_query = f"DELETE FROM stats.playerhistory WHERE season IN ({season_list})"
+                conn.execute(text(delete_query))
+                conn.commit()
+                print(f"   🗑️  Removed existing player history for seasons {min(season_range)}-{max(season_range)}")
+        except Exception as e:
+            print(f"   ⚠️  Error deleting player history: {e}")
         
         # Step 4a: Update database incrementally
         print(f"\n📤 Updating database (INCREMENTAL MODE)...")
         
         # Clear and reload player table
-        with engine.connect() as conn:
-            conn.execute("DELETE FROM stats.player")
-            conn.commit()
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("DELETE FROM stats.player"))
+                conn.commit()
+        except Exception as e:
+            print(f"   ⚠️  Error clearing player table: {e}")
         
         final_players.to_sql('player', engine, schema='stats', if_exists='append', index=False)
         print(f"   ✅ Updated player table: {len(truly_new_players)} new, {len(updated_players)} updated")
@@ -426,12 +476,15 @@ def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
         # Step 3b: REBUILD MODE - Clear everything and reload
         print(f"\n🗑️  Clearing existing player tables (REBUILD MODE)...")
         
-        with engine.connect() as conn:
-            # Clear existing data
-            conn.execute("DELETE FROM stats.playerhistory")
-            conn.execute("DELETE FROM stats.player")
-            conn.commit()
-            print("   ✅ Cleared existing data")
+        try:
+            with engine.connect() as conn:
+                # Clear existing data
+                conn.execute(text("DELETE FROM stats.playerhistory"))
+                conn.execute(text("DELETE FROM stats.player"))
+                conn.commit()
+                print("   ✅ Cleared existing data")
+        except Exception as e:
+            print(f"   ⚠️  Error clearing tables: {e}")
         
         # Step 4b: Load new data
         print(f"\n📤 Loading new data to database (REBUILD MODE)...")
@@ -440,7 +493,7 @@ def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
         new_players.to_sql('player', engine, schema='stats', if_exists='append', index=False)
         print(f"   ✅ Loaded {len(new_players)} records to stats.player")
         
-        # Load player history table
+        # Load player history table (after schema alignment above)
         new_player_history.to_sql('playerhistory', engine, schema='stats', if_exists='append', index=False)
         print(f"   ✅ Loaded {len(new_player_history)} records to stats.playerhistory")
     
@@ -454,11 +507,11 @@ def rebuild_player_tables(season_range: List[int], mode: str = 'REBUILD'):
 
 if __name__ == "__main__":
     # Configuration
-    seasons_to_process = list(range(2004, 2025))  # Adjust as needed
-    processing_mode = 'REBUILD'  # Change to 'INCREMENTAL' for updates
+    ##seasons_to_process = list(range(2023, 2025)) # Adjust as needed
+    processing_mode = 'INCREMENTAL'  # Change to 'INCREMENTAL' for updates
     
     # For incremental mode, you might want to process only recent seasons:
-    # seasons_to_process = [2024]  # Only process new season
+    seasons_to_process = [2024]  # Only process new season
     # processing_mode = 'INCREMENTAL'
     
     print("🏈 Starting Player Table Processing...")
