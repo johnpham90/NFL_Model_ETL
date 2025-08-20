@@ -1,4 +1,3 @@
-from prefect import flow, task
 import os
 import pandas as pd
 import psycopg2
@@ -34,12 +33,7 @@ def get_sql_type(dtype):
 # =========================
 # Load Excel files
 # =========================
-@task
 def load_excel_files(base_path, year, week):
-    """
-    Load all Excel files from base_path/year/week into DataFrames.
-    Standardize headers to lowercase, no spaces, strip trailing '.'.
-    """
     target_directory = os.path.join(base_path, year, week)
     dataframes = {}
 
@@ -67,11 +61,8 @@ def load_excel_files(base_path, year, week):
                 print(f"\nAttempting to load: {file_name}")
                 print(f"Full path: {file_path}")
                 df = pd.read_excel(file_path, engine='openpyxl')
-
-                # Standardize column names
                 df.columns = df.columns.str.lower().str.replace(' ', '', regex=False).str.rstrip('.')
 
-                # Keep playerid as string if present
                 if 'playerid' in df.columns:
                     df['playerid'] = df['playerid'].astype(str)
 
@@ -86,15 +77,9 @@ def load_excel_files(base_path, year, week):
     return dataframes
 
 # =========================
-# Populate Team IDs (for player tables)
+# Populate Team IDs
 # =========================
-@task
 def populate_team_ids(dataframes):
-    """
-    Populate/normalize team identifiers used to build gamesummaryid.
-    For player-level tables, rename 'team' -> 'teamid' where needed and
-    map awayteam/hometeam names to IDs when present.
-    """
     team_mapping = {
         "Arizona Cardinals": "ARI", "Phoenix Cardinals": "ARI",
         "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL",
@@ -126,15 +111,12 @@ def populate_team_ids(dataframes):
     ]
 
     for file_name, df in dataframes.items():
-        # Only touch likely player tables
         if not any(k in file_name for k in player_table_keys):
             continue
 
-        # If the per-row team appears as 'team', standardize to 'teamid' (string form)
         if 'team' in df.columns and 'teamid' not in df.columns:
             df.rename(columns={'team': 'teamid'}, inplace=True)
 
-        # If awayteam / hometeam are team NAMES (not IDs), map them
         if 'awayteam' in df.columns and 'awayteamid' not in df.columns:
             df['awayteamid'] = df['awayteam'].map(team_mapping).fillna(df['awayteam'])
         if 'hometeam' in df.columns and 'hometeamid' not in df.columns:
@@ -147,12 +129,7 @@ def populate_team_ids(dataframes):
 # =========================
 # Assign Game Summary IDs
 # =========================
-@task
 def assign_gamesummary_ids(dataframes):
-    """
-    Create 'gamesummaryid' = 'gs-' + season + week(z2) + awayteamid + hometeamid
-    Excel exports won't have this; we build it here.
-    """
     for file_name, df in dataframes.items():
         required = ['season', 'week', 'awayteamid', 'hometeamid']
         if not all(col in df.columns for col in required):
@@ -173,11 +150,7 @@ def assign_gamesummary_ids(dataframes):
 # =========================
 # Dynamic type conversion
 # =========================
-@task
 def dynamic_type_conversion(df, target_table, db_params):
-    """
-    Convert DataFrame columns to match the target table's schema when possible.
-    """
     try:
         with psycopg2.connect(**db_params) as conn:
             with conn.cursor() as cursor:
@@ -219,15 +192,9 @@ def dynamic_type_conversion(df, target_table, db_params):
         return df
 
 # =========================
-# Load to Postgres (PLAYER TABLES ONLY) — INSERT ONLY
+# Load to Postgres
 # =========================
-@task
 def load_to_postgres(dataframes, year, week):
-    """
-    Load ONLY player-level tables. Insert-only (you'll delete first).
-    Does not touch stats.gamesummary.
-    """
-    # Excel key -> DB table
     table_mapping = {
         'Player_Offense_Stats': 'offense',
         'Player_Defense_Stats': 'defense',
@@ -236,20 +203,10 @@ def load_to_postgres(dataframes, year, week):
         'Receiving_Stats':      'receiving',
         'Returns_Stats':        'returns',
         'Kicking_Stats':        'kicking',
-        # Optional per-player advanced defense
         'Defense_Stats':        'defense_advanced',
     }
 
-    loading_order = [
-        'Player_Offense_Stats',
-        'Player_Defense_Stats',
-        'Rushing_Stats',
-        'Passing_Stats',
-        'Receiving_Stats',
-        'Returns_Stats',
-        'Kicking_Stats',
-        'Defense_Stats',
-    ]
+    loading_order = list(table_mapping.keys())
 
     try:
         with psycopg2.connect(**DB_PARAMS) as conn:
@@ -269,16 +226,13 @@ def load_to_postgres(dataframes, year, week):
                     df = dataframes[df_name].copy()
                     print(f"\nProcessing {df_name} -> {target_table}  (rows={len(df)})")
 
-                    # Ensure required anchors exist
                     for col in ['season', 'week', 'awayteamid', 'hometeamid']:
                         if col not in df.columns:
-                            raise ValueError(f"{df_name}: missing required column '{col}' for gamesummaryid generation")
+                            raise ValueError(f"{df_name}: missing required column '{col}'")
 
-                    # Ensure playerid stays string if present
                     if 'playerid' in df.columns:
                         df['playerid'] = df['playerid'].astype(str)
 
-                    # Ensure gamesummaryid exists (transform step should have set it; double-safety here)
                     if 'gamesummaryid' not in df.columns:
                         df['gamesummaryid'] = (
                             "gs-" +
@@ -288,44 +242,39 @@ def load_to_postgres(dataframes, year, week):
                             df['hometeamid'].astype(str)
                         )
 
-                    # Coerce datatypes to match DB
-                    df = dynamic_type_conversion.fn(df, target_table, DB_PARAMS)
+                    # ✅ FIXED LINE BELOW
+                    df = dynamic_type_conversion(df, target_table, DB_PARAMS)
 
-                    # Add any missing columns on the fly
-                    cursor.execute("""
-                        SELECT column_name
-                        FROM information_schema.columns
+                    # Add missing columns
+                    cursor.execute(f"""
+                        SELECT column_name FROM information_schema.columns
                         WHERE table_schema = 'stats' AND table_name = %s
                     """, (target_table,))
                     existing_columns = {r[0] for r in cursor.fetchall()}
                     missing_columns = set(df.columns) - existing_columns
+
                     if missing_columns:
                         print(f"Adding missing columns to {target_table}: {sorted(missing_columns)}")
                         for col in missing_columns:
                             sql_type = get_sql_type(df[col].dtype)
                             cursor.execute(f'ALTER TABLE stats."{target_table}" ADD COLUMN "{col}" {sql_type}')
 
-                    # Create temp table mirroring target
                     temp_table = f'temp_{target_table}'
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     cursor.execute(f'CREATE TABLE "{temp_table}" (LIKE stats."{target_table}" INCLUDING ALL)')
 
-                    # COPY into temp
                     output = StringIO()
                     df.to_csv(output, sep='\t', header=False, index=False, na_rep='\\N')
                     output.seek(0)
                     cursor.copy_from(output, temp_table, null='\\N', columns=list(df.columns))
 
-                    # Final INSERT from temp to target (no updates, no upserts)
-                    columns_quoted = [f'"{col}"' for col in df.columns]
-                    columns_str = ', '.join(columns_quoted)
+                    columns_str = ', '.join([f'"{c}"' for c in df.columns])
                     cursor.execute(f'''
                         INSERT INTO stats."{target_table}" ({columns_str})
                         SELECT {columns_str}
                         FROM "{temp_table}"
                     ''')
 
-                    # Cleanup temp + commit
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     conn.commit()
                     print(f"Successfully loaded {target_table}")
@@ -339,22 +288,16 @@ def load_to_postgres(dataframes, year, week):
         raise
 
 # =========================
-# Flows
+# High-level ETL
 # =========================
-@flow(name="Load Player Stats to PostgreSQL")
 def load_stats_to_postgres(dataframes, year, week):
     load_to_postgres(dataframes, year, week)
 
-@flow(name="Transform NFL Player Stats")
 def transform_stats(base_path: str, year: str, week: str):
-    """
-    Loads Excel, normalizes team IDs, and generates gamesummaryid for player tables.
-    """
     dfs = load_excel_files(base_path, year, week)
     dfs = populate_team_ids(dfs)
     dfs = assign_gamesummary_ids(dfs)
 
-    # Preview
     for key, df in dfs.items():
         if any(k in key for k in ['Player_Offense_Stats','Player_Defense_Stats',
                                   'Rushing_Stats','Passing_Stats','Receiving_Stats',
@@ -364,7 +307,6 @@ def transform_stats(base_path: str, year: str, week: str):
 
     return dfs
 
-@flow(name="NFL Player Tables Backfill")
 def process_multiple_periods(base_directory: str, years: List[str], weeks: List[int]) -> None:
     for year in years:
         for week in weeks:
@@ -386,7 +328,7 @@ def process_multiple_periods(base_directory: str, years: List[str], weeks: List[
 if __name__ == "__main__":
     base_directory = r"C:\NFLStats\data"
     years_to_process = ["2024"]
-    weeks_to_process = list(range(22, 23))  # e.g., Week_22
+    weeks_to_process = list(range(22, 23))  # Only Week_22
 
     process_multiple_periods(
         base_directory=base_directory,
