@@ -101,31 +101,77 @@ def populate_team_ids(dataframes):
         "Baltimore Colts": "IND", "Indianapolis Colts": "IND",
         "Las Vegas Raiders": "LVR", "Oakland Raiders": "OAK",
         "Green Bay Packers": "GNB", "Tampa Bay Buccaneers": "TAM",
-        "New England Patriots": "NWE"
+        "New England Patriots": "NWE",
     }
 
+    # Define which tables need team processing - include ALL player/team tables
     player_table_keys = [
         'Player_Offense_Stats', 'Player_Defense_Stats',
         'Rushing_Stats', 'Passing_Stats', 'Receiving_Stats',
-        'Returns_Stats', 'Kicking_Stats', 'Defense_Stats'
+        'Returns_Stats', 'Kicking_Stats', 'Defense_Stats',
+        'Game_Summary_Stats', 'Team_Stats_Stats'  # Add these if they have team columns
     ]
 
     for file_name, df in dataframes.items():
-        if not any(k in file_name for k in player_table_keys):
+        print(f"\n=== Processing {file_name} ===")
+        
+        # Check if this dataframe should be processed
+        should_process = any(k in file_name for k in player_table_keys)
+        print(f"Should process team mapping: {should_process}")
+        
+        if not should_process:
+            print(f"Skipping team processing for {file_name}")
             continue
 
+        # Debug: Show columns before processing
+        print(f"Columns before processing: {list(df.columns)}")
+        
+        # Handle 'team' -> 'teamid' conversion
         if 'team' in df.columns and 'teamid' not in df.columns:
-            df.rename(columns={'team': 'teamid'}, inplace=True)
+            print(f"Converting 'team' column to 'teamid' in {file_name}")
+            
+            # Show sample of team values before mapping
+            print(f"Sample team values before mapping: {df['team'].unique()[:10]}")
+            
+            # Apply team mapping and rename column
+            df['teamid'] = df['team'].map(team_mapping)
+            
+            # Handle unmapped teams (keep original value if no mapping found)
+            unmapped_mask = df['teamid'].isna() & df['team'].notna()
+            if unmapped_mask.any():
+                print(f"⚠️ Found {unmapped_mask.sum()} unmapped teams:")
+                unmapped_teams = df[unmapped_mask]['team'].unique()
+                print(f"Unmapped teams: {unmapped_teams}")
+                
+                # For unmapped teams, use the original team value as teamid
+                df.loc[unmapped_mask, 'teamid'] = df.loc[unmapped_mask, 'team']
+            
+            # Drop the original 'team' column since DB expects 'teamid'
+            df.drop(columns=['team'], inplace=True)
+            
+            print(f"Sample teamid values after mapping: {df['teamid'].unique()[:10]}")
+            print(f"NaN count in teamid: {df['teamid'].isna().sum()}")
 
+        # Handle away/home team columns
         if 'awayteam' in df.columns and 'awayteamid' not in df.columns:
+            print(f"Converting 'awayteam' to 'awayteamid' in {file_name}")
             df['awayteamid'] = df['awayteam'].map(team_mapping).fillna(df['awayteam'])
+            
         if 'hometeam' in df.columns and 'hometeamid' not in df.columns:
+            print(f"Converting 'hometeam' to 'hometeamid' in {file_name}")
             df['hometeamid'] = df['hometeam'].map(team_mapping).fillna(df['hometeam'])
 
-        print(f"Populated/normalized team IDs for: {file_name}")
+        # Debug: Show final team-related columns
+        team_cols = [col for col in df.columns if 'team' in col.lower()]
+        print(f"Final team columns: {team_cols}")
+        for col in team_cols:
+            nan_count = df[col].isna().sum()
+            unique_count = df[col].nunique()
+            print(f"  {col}: {nan_count} NaN values, {unique_count} unique values")
+
+        print(f"✅ Populated/normalized team IDs for: {file_name}")
 
     return dataframes
-
 # =========================
 # Assign Game Summary IDs
 # =========================
@@ -175,7 +221,8 @@ def dynamic_type_conversion(df, target_table, db_params):
                 as_type = type_map.get(pg_type, 'str')
                 try:
                     if as_type == 'int':
-                        out[col] = pd.to_numeric(out[col], errors='coerce').fillna(0).astype(int)
+                         out[col] = pd.to_numeric(out[col], errors='coerce')
+                         out[col] = out[col].fillna(0).apply(lambda x: int(x) if pd.notna(x) else 0)
                     elif as_type == 'float':
                         out[col] = pd.to_numeric(out[col], errors='coerce')
                     elif as_type == 'bool':
@@ -190,7 +237,7 @@ def dynamic_type_conversion(df, target_table, db_params):
     except Exception as e:
         print(f"[dynamic_type_conversion] warning: {e}")
         return df
-
+    
 # =========================
 # Load to Postgres
 # =========================
@@ -214,11 +261,10 @@ def load_to_postgres(dataframes, year, week):
                 print("\nStarting player-tables load (INSERT only) ...")
                 print("Available dataframes:", list(dataframes.keys()))
 
-                # Loop through all DataFrames and map them exactly
                 for df_name, df in dataframes.items():
                     matched_key = None
                     for key, target_table in table_mapping.items():
-                        if df_name.endswith(key):  # 🛠 safer matching (file name ends with key)
+                        if df_name.endswith(key):
                             matched_key = key
                             break
 
@@ -229,24 +275,89 @@ def load_to_postgres(dataframes, year, week):
                     target_table = table_mapping[matched_key]
                     print(f"\nProcessing {df_name} -> {target_table}  (rows={len(df)})")
 
-                    # Validate required columns
+                    # *** TEAM COLUMN VALIDATION AND FIXING ***
+                    print("=== Team Column Validation ===")
+                    
+                    # Check if we still have 'team' column (should be 'teamid')
+                    if 'team' in df.columns:
+                        print("⚠️ Found 'team' column - this should have been converted to 'teamid'")
+                        if 'teamid' not in df.columns:
+                            print("Converting 'team' to 'teamid' as emergency fix...")
+                            df['teamid'] = df['team']
+                        df.drop(columns=['team'], inplace=True)
+                    
+                    # Validate critical team columns exist and have valid data
+                    expected_team_cols = []
+                    if target_table in ['offense', 'defense', 'rushing', 'passing', 'receiving', 'returns', 'kicking', 'defense_advanced']:
+                        expected_team_cols = ['teamid']
+                    
+                    # Add game-level team columns if they should exist
+                    for col in ['awayteamid', 'hometeamid']:
+                        if col in df.columns:
+                            expected_team_cols.append(col)
+                    
+                    print(f"Expected team columns: {expected_team_cols}")
+                    
+                    # Check each expected team column
+                    for col in expected_team_cols:
+                        if col not in df.columns:
+                            raise ValueError(f"Missing required team column '{col}' in {df_name}")
+                        
+                        # Count and handle NaN values
+                        nan_count = df[col].isna().sum()
+                        none_count = (df[col] == 'None').sum()
+                        nan_str_count = (df[col].astype(str) == 'nan').sum()
+                        
+                        print(f"Column '{col}': {nan_count} NaN, {none_count} 'None', {nan_str_count} string 'nan'")
+                        
+                        if nan_count > 0 or none_count > 0 or nan_str_count > 0:
+                            print(f"Sample problematic values in {col}:")
+                            problem_mask = df[col].isna() | (df[col] == 'None') | (df[col].astype(str) == 'nan')
+                            print(df[problem_mask][col].value_counts())
+                            
+                            # Remove problematic rows
+                            clean_mask = ~problem_mask
+                            original_count = len(df)
+                            df = df[clean_mask]
+                            removed_count = original_count - len(df)
+                            
+                            if removed_count > 0:
+                                print(f"❌ Removed {removed_count} rows with invalid {col} values")
+
+                    # Validate required columns for game summary ID
                     for col in ['season', 'week', 'awayteamid', 'hometeamid']:
                         if col not in df.columns:
-                            raise ValueError(f"{df_name}: missing required column '{col}'")
+                            if col in ['awayteamid', 'hometeamid'] and target_table in ['defense_advanced']:
+                                # Some tables might not have away/home team columns
+                                print(f"Note: {col} not found in {df_name} - this may be expected for {target_table}")
+                                continue
+                            else:
+                                raise ValueError(f"{df_name}: missing required column '{col}'")
 
+                    # Handle playerid if present
                     if 'playerid' in df.columns:
                         df['playerid'] = df['playerid'].astype(str)
 
-                    if 'gamesummaryid' not in df.columns:
-                        df['gamesummaryid'] = (
-                            "gs-" +
-                            df['season'].astype(str) +
-                            df['week'].astype(str).str.zfill(2) +
-                            df['awayteamid'].astype(str) +
-                            df['hometeamid'].astype(str)
-                        )
+                    # Generate gamesummaryid if possible
+                    if all(col in df.columns for col in ['season', 'week', 'awayteamid', 'hometeamid']):
+                        if 'gamesummaryid' not in df.columns:
+                            df['gamesummaryid'] = (
+                                "gs-" +
+                                df['season'].astype(str) +
+                                df['week'].astype(str).str.zfill(2) +
+                                df['awayteamid'].astype(str) +
+                                df['hometeamid'].astype(str)
+                            )
 
+                    # Apply dynamic type conversions
                     df = dynamic_type_conversion(df, target_table, DB_PARAMS)
+
+                    # Final check - if no rows left after cleaning, skip
+                    if len(df) == 0:
+                        print(f"⚠️ No valid rows remaining for {df_name} after data cleaning. Skipping.")
+                        continue
+
+                    print(f"Proceeding with {len(df)} clean rows")
 
                     # Add missing columns dynamically
                     cursor.execute(f"""
@@ -262,7 +373,7 @@ def load_to_postgres(dataframes, year, week):
                             sql_type = get_sql_type(df[col].dtype)
                             cursor.execute(f'ALTER TABLE stats."{target_table}" ADD COLUMN "{col}" {sql_type}')
 
-                    # Temporary table for COPY
+                    # Load data using temporary table approach
                     temp_table = f'temp_{target_table}'
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     cursor.execute(f'CREATE TABLE "{temp_table}" (LIKE stats."{target_table}" INCLUDING ALL)')
@@ -331,7 +442,7 @@ def process_multiple_periods(base_directory: str, years: List[str], weeks: List[
 # =========================
 if __name__ == "__main__":
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2011"]
+    years_to_process = ["2024"]
     weeks_to_process = list(range(1, 23))  # Only Week_22
 
     process_multiple_periods(
@@ -339,3 +450,5 @@ if __name__ == "__main__":
         years=years_to_process,
         weeks=weeks_to_process
     )
+
+## 
