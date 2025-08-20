@@ -206,8 +206,6 @@ def load_to_postgres(dataframes, year, week):
         'Defense_Stats':        'defense_advanced',
     }
 
-    loading_order = list(table_mapping.keys())
-
     try:
         with psycopg2.connect(**DB_PARAMS) as conn:
             conn.autocommit = False
@@ -216,16 +214,22 @@ def load_to_postgres(dataframes, year, week):
                 print("\nStarting player-tables load (INSERT only) ...")
                 print("Available dataframes:", list(dataframes.keys()))
 
-                for key in loading_order:
-                    df_name = next((name for name in dataframes.keys() if key in name), None)
-                    if not df_name:
-                        print(f"Skipping {key} - no matching dataframe found")
+                # Loop through all DataFrames and map them exactly
+                for df_name, df in dataframes.items():
+                    matched_key = None
+                    for key, target_table in table_mapping.items():
+                        if df_name.endswith(key):  # 🛠 safer matching (file name ends with key)
+                            matched_key = key
+                            break
+
+                    if not matched_key:
+                        print(f"Skipping {df_name} - no matching table mapping")
                         continue
 
-                    target_table = table_mapping[key]
-                    df = dataframes[df_name].copy()
+                    target_table = table_mapping[matched_key]
                     print(f"\nProcessing {df_name} -> {target_table}  (rows={len(df)})")
 
+                    # Validate required columns
                     for col in ['season', 'week', 'awayteamid', 'hometeamid']:
                         if col not in df.columns:
                             raise ValueError(f"{df_name}: missing required column '{col}'")
@@ -242,10 +246,9 @@ def load_to_postgres(dataframes, year, week):
                             df['hometeamid'].astype(str)
                         )
 
-                    # ✅ FIXED LINE BELOW
                     df = dynamic_type_conversion(df, target_table, DB_PARAMS)
 
-                    # Add missing columns
+                    # Add missing columns dynamically
                     cursor.execute(f"""
                         SELECT column_name FROM information_schema.columns
                         WHERE table_schema = 'stats' AND table_name = %s
@@ -259,6 +262,7 @@ def load_to_postgres(dataframes, year, week):
                             sql_type = get_sql_type(df[col].dtype)
                             cursor.execute(f'ALTER TABLE stats."{target_table}" ADD COLUMN "{col}" {sql_type}')
 
+                    # Temporary table for COPY
                     temp_table = f'temp_{target_table}'
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     cursor.execute(f'CREATE TABLE "{temp_table}" (LIKE stats."{target_table}" INCLUDING ALL)')
@@ -277,12 +281,12 @@ def load_to_postgres(dataframes, year, week):
 
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     conn.commit()
-                    print(f"Successfully loaded {target_table}")
+                    print(f"✅ Successfully loaded {target_table}")
 
-                print(f"\nSuccessfully loaded all player tables for {year} week {week}")
+                print(f"\n✅ All player tables loaded for Year {year}, Week {week}")
 
     except Exception as e:
-        print(f"\nError loading player tables to PostgreSQL: {str(e)}")
+        print(f"\n❌ Error loading player tables to PostgreSQL: {str(e)}")
         if 'conn' in locals():
             conn.rollback()
         raise
@@ -327,8 +331,8 @@ def process_multiple_periods(base_directory: str, years: List[str], weeks: List[
 # =========================
 if __name__ == "__main__":
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2024"]
-    weeks_to_process = list(range(22, 23))  # Only Week_22
+    years_to_process = ["2011"]
+    weeks_to_process = list(range(1, 23))  # Only Week_22
 
     process_multiple_periods(
         base_directory=base_directory,
