@@ -659,7 +659,7 @@ def process_multiple_periods(
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2024"]  # Add more years as needed
+    years_to_process = ["2025"]  # Add more years as needed
 
     current_week = get_nfl_current_week() ## Current Week Api
     weeks_to_process = [current_week]  # Weeks 1-22

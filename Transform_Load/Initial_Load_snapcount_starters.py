@@ -365,8 +365,8 @@ def process_snap_starters_data(base_directory: str, years: List[str], weeks: Lis
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2007", "2006", "2005", "2004"]  # Add more years as needed
-    weeks_to_process = list(range(1, 22))  # Adjust as needed
+    years_to_process = [2025]  # Add more years as needed
+    weeks_to_process = 1  # Adjust as needed
 
     print("🏈 Starting Snap Counts and Starters Database Loading...")
     print(f"📁 Base Directory: {base_directory}")
