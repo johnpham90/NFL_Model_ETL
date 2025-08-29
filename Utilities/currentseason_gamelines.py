@@ -7,6 +7,11 @@ from datetime import datetime
 import re
 import psycopg2
 from sqlalchemy import create_engine
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from Utilities.current_week_api import get_nfl_current_week
+
 
 # Import your database utility
 def get_connection():
@@ -406,7 +411,8 @@ def main():
     scraper = NFLOddsScraper()
     
     # Update odds for specified week
-    week_to_update = 1
+    current_week = get_nfl_current_week()
+    week_to_update = current_week
     
     print(f"Starting NFL odds update for Week {week_to_update}")
     scraper.update_database_odds(week_to_update)

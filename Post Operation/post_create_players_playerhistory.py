@@ -511,7 +511,7 @@ if __name__ == "__main__":
     processing_mode = 'INCREMENTAL'  # Change to 'INCREMENTAL' for updates
     
     # For incremental mode, you might want to process only recent seasons:
-    seasons_to_process = [2024]  # Only process new season
+    seasons_to_process = [2025]  # Only process new season
     # processing_mode = 'INCREMENTAL'
     
     print("🏈 Starting Player Table Processing...")

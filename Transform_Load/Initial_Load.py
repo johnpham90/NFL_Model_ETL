@@ -6,6 +6,10 @@ from sqlalchemy import create_engine
 from io import StringIO
 from typing import List
 import logging
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from Utilities.current_week_api import get_nfl_current_week
+
 
 
 # Database connection parameters
@@ -656,7 +660,9 @@ if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
     years_to_process = ["2024"]  # Add more years as needed
-    weeks_to_process = list(range(22, 23))  # Weeks 1-22
+
+    current_week = get_nfl_current_week() ## Current Week Api
+    weeks_to_process = [current_week]  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(
