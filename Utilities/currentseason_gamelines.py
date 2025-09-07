@@ -34,8 +34,11 @@ def execute_query(query):
         engine = get_connection()
         if engine is None:
             return None
-        
-        df = pd.read_sql_query(query, engine)
+
+        from sqlalchemy import text
+        # use a Connection for SQLAlchemy 2.x compatibility
+        with engine.connect() as conn:
+            df = pd.read_sql_query(text(query), conn)
         print("Query executed successfully.")
         return df
     except Exception as error:
@@ -48,13 +51,14 @@ def execute_update(query, params=None):
         engine = get_connection()
         if engine is None:
             return False
-        
-        with engine.connect() as conn:
+
+        from sqlalchemy import text
+        # use a transaction context manager (engine.begin) so commits are handled correctly
+        with engine.begin() as conn:
             if params:
-                conn.execute(query, params)
+                conn.execute(text(query), params)
             else:
-                conn.execute(query)
-            conn.commit()
+                conn.execute(text(query))
         print("Update executed successfully.")
         return True
     except Exception as error:
