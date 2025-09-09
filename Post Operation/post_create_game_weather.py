@@ -7,6 +7,7 @@ import openmeteo_requests
 import requests_cache
 from retry_requests import retry
 from sqlalchemy import text
+import numpy as np
 
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
@@ -180,6 +181,9 @@ class NFLStadiumDataGatherer:
     
     def get_weather_code_description(self, code):
         """Convert WMO weather code to human readable description"""
+        if code is None:
+            return "Unknown"
+            
         weather_codes = {
             0: "Clear sky",
             1: "Mainly clear", 
@@ -210,29 +214,57 @@ class NFLStadiumDataGatherer:
             96: "Thunderstorm with slight hail",
             99: "Thunderstorm with heavy hail"
         }
-        return weather_codes.get(int(code), f"Unknown ({code})")
+        
+        try:
+            return weather_codes.get(int(code), f"Unknown ({code})")
+        except (ValueError, TypeError):
+            return "Unknown"
     
     def round_weather_values(self, weather_data):
-        """Clean up weather data with proper rounding"""
+        """Clean up weather data with proper rounding and NaN handling"""
         if isinstance(weather_data, dict):
             cleaned = {}
             for key, value in weather_data.items():
-                if key == 'temperature_f':
-                    cleaned[key] = round(float(value), 1) if value is not None else None
-                elif key in ['wind_speed_mph']:
-                    cleaned[key] = round(float(value), 1) if value is not None else None
-                elif key in ['wind_direction_deg', 'humidity_pct']:
-                    cleaned[key] = int(round(float(value), 0)) if value is not None else None
-                elif key == 'weather_code':
-                    cleaned[key] = int(float(value)) if value is not None else None
-                elif key == 'pressure_mb':
-                    cleaned[key] = round(float(value), 1) if value is not None else None
-                elif key in ['precipitation_in', 'rain_in']:
-                    cleaned[key] = round(float(value), 3) if value is not None else None
-                elif key in ['snowfall_in', 'snow_depth_in']:
-                    cleaned[key] = round(float(value), 2) if value is not None else None
-                else:
-                    cleaned[key] = value
+                # Better NaN/None checking that handles arrays properly
+                if value is None:
+                    cleaned[key] = None
+                    continue
+                
+                # Check for pandas NA/NaN
+                if pd.isna(value):
+                    cleaned[key] = None
+                    continue
+                    
+                # Check for numpy arrays and NaN values
+                if hasattr(value, 'size'):  # It's a numpy array
+                    if value.size == 0 or (value.size > 0 and np.isnan(value).any()):
+                        cleaned[key] = None
+                        continue
+                elif isinstance(value, float) and np.isnan(value):
+                    cleaned[key] = None
+                    continue
+                
+                try:
+                    if key == 'temperature_f':
+                        cleaned[key] = round(float(value), 1)
+                    elif key in ['wind_speed_mph']:
+                        cleaned[key] = round(float(value), 1)
+                    elif key in ['wind_direction_deg', 'humidity_pct']:
+                        cleaned[key] = int(round(float(value), 0))
+                    elif key == 'weather_code':
+                        cleaned[key] = int(float(value))
+                    elif key == 'pressure_mb':
+                        cleaned[key] = round(float(value), 1)
+                    elif key in ['precipitation_in', 'rain_in']:
+                        cleaned[key] = round(float(value), 3)
+                    elif key in ['snowfall_in', 'snow_depth_in']:
+                        cleaned[key] = round(float(value), 2)
+                    else:
+                        cleaned[key] = value
+                except (ValueError, TypeError):
+                    # If conversion fails, set to None
+                    cleaned[key] = None
+                    
             return cleaned
         return weather_data
     
@@ -451,9 +483,10 @@ class NFLStadiumDataGatherer:
                     'weather_code': kickoff_row['weather_code'],
                     'hour_used': f"{kickoff_hour}:00"
                 }
-                # Clean up the values
+
+                # Clean up the values (this will handle NaN conversion)
                 kickoff_data = self.round_weather_values(kickoff_data)
-                kickoff_data['weather_description'] = self.get_weather_code_description(kickoff_data['weather_code'])
+                kickoff_data['weather_description'] = self.get_weather_code_description(kickoff_data['weather_code']) if kickoff_data['weather_code'] is not None else "Unknown"
             
             # Extract 3-hour game average
             game_avg_data = None
@@ -464,23 +497,22 @@ class NFLStadiumDataGatherer:
                 game_avg_data = {
                     'method': 'game_average',
                     'temperature_f': game_slice['temperature_2m'].mean(),
-                    'precipitation_in': game_slice['precipitation'].sum(),  # Sum for total during game
+                    'precipitation_in': game_slice['precipitation'].sum(),
                     'wind_speed_mph': game_slice['wind_speed_10m'].mean(),
                     'wind_direction_deg': game_slice['wind_direction_10m'].mean(),
                     'humidity_pct': game_slice['relative_humidity_2m'].mean(),
-                    'pressure_mb': game_slice['surface_pressure'].mean(),  # Average pressure during game
-                    'rain_in': game_slice['rain'].sum(),  # Sum for total during game
-                    'snowfall_in': game_slice['snowfall'].sum(),  # Sum for total during game
+                    'pressure_mb': game_slice['surface_pressure'].mean(),
+                    'rain_in': game_slice['rain'].sum(),
+                    'snowfall_in': game_slice['snowfall'].sum(),
                     'snow_depth_in': game_slice['snow_depth'].mean(),
-                    'weather_code': game_slice['weather_code'].max(),  # Most severe weather
+                    'weather_code': game_slice['weather_code'].max(),
                     'hours_used': f"{kickoff_hour}:00-{kickoff_hour+len(game_hours)-1}:00",
                     'hourly_breakdown': []
                 }
-                
+
                 # Clean up the values
                 game_avg_data = self.round_weather_values(game_avg_data)
-                game_avg_data['weather_description'] = self.get_weather_code_description(game_avg_data['weather_code'])
-                
+                game_avg_data['weather_description'] = self.get_weather_code_description(game_avg_data['weather_code']) if game_avg_data['weather_code'] is not None else "Unknown"
                 # Add hourly breakdown for comparison
                 for i, hour_idx in enumerate(game_hours):
                     hour_row = hourly_df.iloc[hour_idx]
@@ -710,7 +742,7 @@ def main():
     gatherer.connect_database()
     
     # Configuration - Set your season here
-    SEASON_TO_PROCESS = 2009  # Change this to process different seasons
+    SEASON_TO_PROCESS = 2025  # Change this to process different seasons
     LIMIT_GAMES = None        # Set to number to limit games, or None for all games
     
     print(f"\nProcessing season: {SEASON_TO_PROCESS}")

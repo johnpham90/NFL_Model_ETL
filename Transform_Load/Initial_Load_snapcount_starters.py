@@ -17,7 +17,7 @@ def load_snap_starters_files(base_path, year, week):
     """
     Load Snap Counts and Starters Excel files from the specified directory.
     """
-    target_directory = os.path.join(base_path, year, week)
+    target_directory = os.path.join(base_path, str(year), week)  # Convert year to string
     dataframes = {}
 
     print(f"\nLoading files from directory:")
@@ -366,7 +366,7 @@ if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
     years_to_process = [2025]  # Add more years as needed
-    weeks_to_process = 1  # Adjust as needed
+    weeks_to_process = [1]  # Adjust as needed
 
     print("🏈 Starting Snap Counts and Starters Database Loading...")
     print(f"📁 Base Directory: {base_directory}")

@@ -20,7 +20,11 @@ def pull_games_by_season(season: int) -> pd.DataFrame:
         WHERE season = :season
         ORDER BY TO_DATE(date, 'Mon DD, YYYY') ASC
     """)
-    df = pd.read_sql_query(query, engine, params={"season": season})
+    
+    # Use engine.connect() to get an active connection
+    with engine.connect() as conn:
+        df = pd.read_sql_query(query, conn, params={"season": season})
+    
     return df
 
 
@@ -97,19 +101,20 @@ def update_days_in_db(df: pd.DataFrame):
     if engine is None:
         raise Exception("DB connection failed.")
     
-    with engine.begin() as conn:
-        for _, row in df.iterrows():
-            conn.execute(text("""
-                UPDATE stats.gamesummary
-                SET 
-                    days_since_last_game_hometeam = :home_days,
-                    days_since_last_game_awayteam = :away_days
-                WHERE gamesummaryid = :gsid
-            """), {
-                "home_days": row["days_since_last_game_hometeam"],
-                "away_days": row["days_since_last_game_awayteam"],
-                "gsid": row["gamesummaryid"]
-            })
+    with engine.connect() as conn:
+        with conn.begin():  # Start transaction
+            for _, row in df.iterrows():
+                conn.execute(text("""
+                    UPDATE stats.gamesummary
+                    SET 
+                        days_since_last_game_hometeam = :home_days,
+                        days_since_last_game_awayteam = :away_days
+                    WHERE gamesummaryid = :gsid
+                """), {
+                    "home_days": row["days_since_last_game_hometeam"],
+                    "away_days": row["days_since_last_game_awayteam"],
+                    "gsid": row["gamesummaryid"]
+                })
 
 
 @flow

@@ -1,5 +1,5 @@
 import psycopg2
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 import pandas as pd
 
 def get_connection():
@@ -16,14 +16,16 @@ def get_connection():
         print(f'Error connecting to the database: {error}')
         return None
 
-def execute_query(query):
+def execute_query(query, params=None):
     """Execute a query and return results as a pandas DataFrame"""
     try:
         engine = get_connection()
         if engine is None:
             return None
         
-        df = pd.read_sql_query(query, engine)
+        # Use engine.connect() and wrap query with text()
+        with engine.connect() as conn:
+            df = pd.read_sql_query(text(query), conn, params=params)
         print("Query executed successfully.")
         return df
     except Exception as error:
