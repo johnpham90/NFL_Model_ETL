@@ -309,7 +309,7 @@ class PFRSeleniumRosterScraper:
             return False
 
     def smart_upsert_roster_data_to_db(self, df: pd.DataFrame):
-        """Smart upsert - checks if team has existing data and chooses appropriate method"""
+        """Manual upsert - updates existing players, inserts new ones"""
         if df.empty:
             print("No data to upsert into database")
             return False
@@ -321,35 +321,57 @@ class PFRSeleniumRosterScraper:
         try:
             cursor = conn.cursor()
             
-            # Check which teams in this batch already have data
-            teams_in_batch = df['teamid'].unique()
-            existing_teams = []
-            new_teams = []
+            updated_count = 0
+            inserted_count = 0
             
-            for team in teams_in_batch:
+            for _, row in df.iterrows():
+                # Check if player exists
                 cursor.execute(
-                    "SELECT COUNT(*) FROM stats.currentseasonroster WHERE teamid = %s",
-                    (team,)
+                    "SELECT id FROM stats.currentseasonroster WHERE playerid = %s",
+                    (row['playerid'],)
                 )
-                count = cursor.fetchone()[0]
-                if count > 0:
-                    existing_teams.append(team)
+                existing = cursor.fetchone()
+                
+                if existing:
+                    # Update existing player
+                    update_query = """
+                    UPDATE stats.currentseasonroster 
+                    SET playername = %s,
+                        teamid = %s,
+                        status = %s,
+                        position = %s,
+                        games_played = %s,
+                        games_started = %s,
+                        years = %s,
+                        av = %s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE playerid = %s
+                    """
+                    
+                    cursor.execute(update_query, (
+                        row['playername'],
+                        row['teamid'],
+                        row['status'] if pd.notna(row['status']) and row['status'] != '' else None,
+                        row['position'] if pd.notna(row['position']) and row['position'] != '' else None,
+                        row['games_played'] if pd.notna(row['games_played']) else None,
+                        row['games_started'] if pd.notna(row['games_started']) else None,
+                        row['years'] if pd.notna(row['years']) and row['years'] != '' else None,
+                        row['av'] if pd.notna(row['av']) else None,
+                        row['playerid']
+                    ))
+                    updated_count += 1
+                    
                 else:
-                    new_teams.append(team)
-            
-            if new_teams:
-                print(f"New teams detected (will INSERT): {new_teams}")
-            if existing_teams:
-                print(f"Existing teams detected (will UPSERT): {existing_teams}")
-            
-            # Handle new teams with regular INSERT
-            if new_teams:
-                new_team_data = df[df['teamid'].isin(new_teams)]
-                data_tuples = []
-                for _, row in new_team_data.iterrows():
-                    data_tuples.append((
+                    # Insert new player
+                    insert_query = """
+                    INSERT INTO stats.currentseasonroster 
+                    (playername, playerid, teamid, status, position, games_played, games_started, years, av)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """
+                    
+                    cursor.execute(insert_query, (
                         row['playername'],
-                        row['playerid'], 
+                        row['playerid'],
                         row['teamid'],
                         row['status'] if pd.notna(row['status']) and row['status'] != '' else None,
                         row['position'] if pd.notna(row['position']) and row['position'] != '' else None,
@@ -358,60 +380,17 @@ class PFRSeleniumRosterScraper:
                         row['years'] if pd.notna(row['years']) and row['years'] != '' else None,
                         row['av'] if pd.notna(row['av']) else None
                     ))
-                
-                insert_query = """
-                INSERT INTO stats.currentseasonroster (playername, playerid, teamid, status, position, games_played, games_started, years, av)
-                VALUES %s
-                """
-                
-                execute_values(cursor, insert_query, data_tuples, page_size=1000)
-                print(f"Inserted {len(data_tuples)} players for new teams")
-            
-            # Handle existing teams with UPSERT
-            if existing_teams:
-                existing_team_data = df[df['teamid'].isin(existing_teams)]
-                data_tuples = []
-                for _, row in existing_team_data.iterrows():
-                    data_tuples.append((
-                        row['playername'],
-                        row['playerid'], 
-                        row['teamid'],
-                        row['status'] if pd.notna(row['status']) and row['status'] != '' else None,
-                        row['position'] if pd.notna(row['position']) and row['position'] != '' else None,
-                        row['games_played'] if pd.notna(row['games_played']) else None,
-                        row['games_started'] if pd.notna(row['games_started']) else None,
-                        row['years'] if pd.notna(row['years']) and row['years'] != '' else None,
-                        row['av'] if pd.notna(row['av']) else None
-                    ))
-                
-                upsert_query = """
-                INSERT INTO stats.currentseasonroster (playername, playerid, teamid, status, position, games_played, games_started, years, av)
-                VALUES %s
-                ON CONFLICT (playerid) 
-                DO UPDATE SET 
-                    playername = EXCLUDED.playername,
-                    teamid = EXCLUDED.teamid,
-                    status = EXCLUDED.status,
-                    position = EXCLUDED.position,
-                    games_played = EXCLUDED.games_played,
-                    games_started = EXCLUDED.games_started,
-                    years = EXCLUDED.years,
-                    av = EXCLUDED.av,
-                    updated_at = CURRENT_TIMESTAMP
-                """
-                
-                execute_values(cursor, upsert_query, data_tuples, page_size=1000)
-                print(f"Upserted {len(data_tuples)} players for existing teams")
+                    inserted_count += 1
             
             conn.commit()
-            print(f"Successfully processed {len(df)} total players")
+            print(f"Successfully updated {updated_count} players and inserted {inserted_count} new players")
             
             cursor.close()
             conn.close()
             return True
             
         except Exception as e:
-            print(f"Error in smart upsert: {e}")
+            print(f"Error in manual upsert: {e}")
             if conn:
                 conn.rollback()
                 conn.close()

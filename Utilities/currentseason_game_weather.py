@@ -36,7 +36,7 @@ class NFLCurrentSeasonWeather:
         except Exception as e:
             logger.error(f"Database connection failed: {e}")
             raise
-    
+
     def get_current_nfl_week(self, season=2025, days_ahead=7):
         """Auto-detect current NFL week based on upcoming games"""
         query = f"""
@@ -198,7 +198,9 @@ class NFLCurrentSeasonWeather:
             
             # Check if game is in the future (forecasts only work for future dates)
             game_datetime = datetime.strptime(game_date, '%Y-%m-%d')
-            if game_datetime < datetime.now().date():
+            
+            # FIX: Compare datetime objects consistently
+            if game_datetime.date() < datetime.now().date():  # Convert both to date objects
                 return {'error': 'Game date is in the past - use historical weather API'}
             
             # API parameters for forecast
@@ -360,8 +362,7 @@ class NFLCurrentSeasonWeather:
                 'game_avg_wind_speed_mph': game_totals.get('wind_speed_mph'),
                 'game_avg_wind_direction_deg': game_totals.get('wind_direction_deg'),
                 
-                # Update metadata
-                'data_source': 'Open-Meteo-Forecast'
+                
             }
             
             # Remove None values and prepare for SQL
@@ -372,7 +373,7 @@ class NFLCurrentSeasonWeather:
             
             update_sql = f"""
             UPDATE stats.currentseasonschedule 
-            SET {', '.join(set_clauses)}, updated_at = CURRENT_TIMESTAMP
+            SET {', '.join(set_clauses)}
             WHERE gamesummaryid = :gamesummaryid
             """
             
