@@ -216,7 +216,7 @@ def load_table_data(cursor, table_name, df):
         columns=df_clean.columns
     )
 
-    # Insert data from temp to target table
+    # Insert data from temp to target table with ON CONFLICT DO NOTHING
     columns_quoted = [f'"{col}"' for col in df_clean.columns]
     columns_str = ', '.join(columns_quoted)
     
@@ -224,7 +224,17 @@ def load_table_data(cursor, table_name, df):
         INSERT INTO stats."{table_name}" ({columns_str})
         SELECT {columns_str}
         FROM "{temp_table}"
+        ON CONFLICT DO NOTHING
     """)
+
+    # Add row counting
+    rows_inserted = cursor.rowcount
+    rows_in_file = len(df_clean)
+    rows_skipped = rows_in_file - rows_inserted
+
+    print(f"  Rows in file: {rows_in_file}")
+    print(f"  Rows inserted: {rows_inserted}")
+    print(f"  Rows skipped (duplicates): {rows_skipped}")
 
     # Clean up temp table
     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
@@ -366,7 +376,7 @@ if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
     years_to_process = [2025]  # Add more years as needed
-    weeks_to_process = [1]  # Adjust as needed
+    weeks_to_process = [4]  # Adjust as needed
 
     print("🏈 Starting Snap Counts and Starters Database Loading...")
     print(f"📁 Base Directory: {base_directory}")

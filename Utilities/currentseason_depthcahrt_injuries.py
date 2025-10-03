@@ -156,7 +156,7 @@ class ESPNDepthUpdater:
                                 badge_found = False
                                 mapping = {
                                     'QUESTIONABLE': 'Q',
-                                    'DOUBTFUL': 'Q',
+                                    'DOUBTFUL': 'D',
                                     'OUT': 'O',
                                     'SUSPENDED': 'SUSP',
                                     'INJURED RESERVE': 'IR',
@@ -171,7 +171,7 @@ class ESPNDepthUpdater:
                                     raw = (badge.get('aria-label') or badge.get('title') or badge.get_text(strip=True) or '').strip().upper()
                                     raw = mapping.get(raw, raw)
                                     # Only allow these from the badge
-                                    if raw in {'Q', 'O', 'IR', 'SUSP', 'PUP', 'NFI'}:
+                                    if raw in {'Q', 'D', 'O', 'IR', 'SUSP', 'PUP', 'NFI'}:
                                         injury_status = raw
                                         badge_found = True
 
@@ -191,13 +191,13 @@ class ESPNDepthUpdater:
                                     if not s: return None
                                     s = s.upper()
                                     s = mapping.get(s, s)
-                                    return s if s in {'Q','O','IR','SUSP','PUP','NFI'} else None
+                                    return s if s in {'Q','D','O','IR','SUSP','PUP','NFI'} else None
 
                                 injury_status = _norm(injury_status)
 
                                 # Extra safety: if the status is a single letter and we didn't see a badge,
                                 # reject it (prevents ESPN's trailing unit glyphs O/D from being misread).
-                                if injury_status in {'O', 'Q'} and not badge_found:
+                                if injury_status in {'O', 'Q', 'D'} and not badge_found:
                                     injury_status = None
                                                                 
 
@@ -205,7 +205,7 @@ class ESPNDepthUpdater:
                                 # Clean up and validate injury status
                                 if injury_status:
                                     injury_status = injury_status.strip().upper()
-                                    valid_statuses = ['Q', 'O', 'IR', 'SUSP', 'PUP', 'NFI',  'OUT', 'QUESTIONABLE', 'DOUBTFUL', 'SUSPENDED']
+                                    valid_statuses = ['Q', 'D', 'O', 'IR', 'SUSP', 'PUP', 'NFI', 'OUT', 'QUESTIONABLE', 'DOUBTFUL', 'SUSPENDED']
                                     if injury_status not in valid_statuses:
                                         injury_status = None
 
