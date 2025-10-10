@@ -439,7 +439,7 @@ def load_to_postgres(dataframes, year, week):
         'Defense_Stats': 'defense_advanced',     
         'Player_Defense_Stats': 'defense',      
         'Drives_Stats': 'drivestats',
-        #'Drive_Details': 'drivedetails',  Temp Remove
+        #'Drive_Details': 'drivedetails',  
         'Game_Summary_Stats': 'gamesummary',
         'Kicking_Stats': 'kicking',
         'Passing_Stats': 'passing',
@@ -456,7 +456,7 @@ def load_to_postgres(dataframes, year, week):
         'Player_Defense_Stats',    
         'Defense_Stats',
         'Drives_Stats',
-        #'Drive_Details', Temp Remove
+        #'Drive_Details', 
         'Kicking_Stats',
         'Passing_Stats',
         'Player_Offense_Stats',
@@ -669,10 +669,10 @@ def process_multiple_periods(
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
-    years_to_process = ["2025"]  # Add more years as needed
+    years_to_process = ["2018", "2017", "2016", "2015", "2014", "2013", "2012", "2011", "2010", "2009", "2008", "2007", "2006", "2005", "2004"]  # Add more years as needed
 
     current_week = get_nfl_current_week() ## Current Week Api
-    weeks_to_process = [4]  # Weeks 1-22
+    weeks_to_process = [1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,18,19,20,21]  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(

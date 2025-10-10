@@ -439,7 +439,7 @@ def load_to_postgres(dataframes, year, week):
         'Defense_Stats': 'defense_advanced',     
         'Player_Defense_Stats': 'defense',      
         'Drives_Stats': 'drivestats',
-        'Drive_Details': 'drivedetails',
+        'Drive_Details': 'drivedetails',  
         'Game_Summary_Stats': 'gamesummary',
         'Kicking_Stats': 'kicking',
         'Passing_Stats': 'passing',
@@ -456,7 +456,7 @@ def load_to_postgres(dataframes, year, week):
         'Player_Defense_Stats',    
         'Defense_Stats',
         'Drives_Stats',
-        'Drive_Details',
+        'Drive_Details', 
         'Kicking_Stats',
         'Passing_Stats',
         'Player_Offense_Stats',
@@ -554,8 +554,18 @@ def load_to_postgres(dataframes, year, week):
                         INSERT INTO stats."{target_table}" ({columns_str})
                         SELECT {columns_str}
                         FROM "{temp_table}"
-                    """)
-                    
+                        ON CONFLICT DO NOTHING
+                    """)  
+
+                    # print results for each file
+                    rows_inserted = cursor.rowcount
+                    rows_in_file = len(df_copy)
+                    rows_skipped = rows_in_file - rows_inserted
+
+                    print(f"  Rows in file: {rows_in_file}")
+                    print(f"  Rows inserted: {rows_inserted}")
+                    print(f"  Rows skipped (duplicates): {rows_skipped}")
+                                        
                     # Clean up
                     cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
                     
