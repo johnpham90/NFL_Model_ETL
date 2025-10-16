@@ -372,7 +372,7 @@ class NFLOddsAPIUpdater:
 def main():
     """Main execution function"""
     # Your API key
-    API_KEY = "803d4bf3f016837c732a0abb2d618d9a"
+    API_KEY = "88d83486f5cb462cc407e7a8936c520f" #"803d4bf3f016837c732a0abb2d618d9a"
     
     # Initialize updater
     updater = NFLOddsAPIUpdater(API_KEY)
@@ -382,7 +382,7 @@ def main():
     updater.verify_team_mappings()
     
     # Get current week (or specify a week for testing)
-    current_week = get_nfl_current_week()
+    current_week = 6  #get_nfl_current_week()
     # For testing, you could manually set: current_week = 5
     
     # Update odds for current week

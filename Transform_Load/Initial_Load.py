@@ -672,7 +672,7 @@ if __name__ == "__main__":
     years_to_process = ["2025"]  # Add more years as needed
 
     current_week = get_nfl_current_week() ## Current Week Api
-    weeks_to_process = [4]  # Weeks 1-22
+    weeks_to_process = [5]  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(
