@@ -382,7 +382,7 @@ def main():
     updater.verify_team_mappings()
     
     # Get current week (or specify a week for testing)
-    current_week = 6  #get_nfl_current_week()
+    current_week = 9  #get_nfl_current_week()
     # For testing, you could manually set: current_week = 5
     
     # Update odds for current week
