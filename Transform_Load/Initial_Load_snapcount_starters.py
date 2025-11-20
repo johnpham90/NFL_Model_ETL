@@ -376,7 +376,7 @@ if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
     years_to_process = [2025]  # Add more years as needed
-    weeks_to_process = [5]  # Adjust as needed
+    weeks_to_process = [11]  # Adjust as needed
 
     print("🏈 Starting Snap Counts and Starters Database Loading...")
     print(f"📁 Base Directory: {base_directory}")

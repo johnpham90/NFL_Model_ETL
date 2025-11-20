@@ -28,7 +28,7 @@ def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> O
 # CONFIGURATION
 # ============================================================================
 
-API_KEY = 'd1f41abf0b9c3410ebdd1de4623db579'
+API_KEY = 'd7fb73044ce1f29dddab4e9a93ab27dd'
 SPORT_KEY = 'americanfootball_nfl'
 BOOKMAKER = 'draftkings'
 SEASON = 2025
