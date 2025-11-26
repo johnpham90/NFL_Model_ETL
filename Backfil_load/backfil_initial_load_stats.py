@@ -8,7 +8,7 @@ from typing import List
 import logging
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Utilities.current_week_api import get_nfl_current_week
+from Utilities.week_api import get_nfl_current_week
 
 
 

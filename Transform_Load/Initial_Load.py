@@ -8,7 +8,7 @@ from typing import List
 import logging
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Utilities.current_week_api import get_nfl_current_week
+from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
 
 
@@ -672,7 +672,9 @@ if __name__ == "__main__":
     years_to_process = ["2025"]  # Add more years as needed
 
     current_week = get_nfl_current_week() ## Current Week Api
-    weeks_to_process = [11]  # Weeks 1-22
+    previous_week  = get_nfl_previous_week() ## Previous Week Api
+
+    weeks_to_process = [previous_week]  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(

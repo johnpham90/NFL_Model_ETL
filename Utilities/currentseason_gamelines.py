@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Utilities.current_week_api import get_nfl_current_week
+from Utilities.week_api import get_nfl_current_week
 
 # Your existing database connection functions
 def get_connection():
@@ -382,7 +382,8 @@ def main():
     updater.verify_team_mappings()
     
     # Get current week (or specify a week for testing)
-    current_week = 12  #get_nfl_current_week()
+    week = get_nfl_current_week ()
+    current_week = week
     # For testing, you could manually set: current_week = 5
     
     # Update odds for current week

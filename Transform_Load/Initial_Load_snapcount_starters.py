@@ -3,6 +3,7 @@ import pandas as pd
 import psycopg2
 from io import StringIO
 from typing import List
+from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
 # Database connection parameters
 DB_PARAMS = {
@@ -375,8 +376,10 @@ def process_snap_starters_data(base_directory: str, years: List[str], weeks: Lis
 if __name__ == "__main__":
     # Configuration
     base_directory = r"C:\NFLStats\data"
+    previous_week = get_nfl_previous_week()
+
     years_to_process = [2025]  # Add more years as needed
-    weeks_to_process = [11]  # Adjust as needed
+    weeks_to_process = [previous_week]  # Adjust as needed
 
     print("🏈 Starting Snap Counts and Starters Database Loading...")
     print(f"📁 Base Directory: {base_directory}")

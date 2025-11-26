@@ -5,6 +5,7 @@ import psycopg2
 from sqlalchemy import create_engine
 from io import StringIO
 import time
+from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
 # Base URL and save path
 save_path = r"C:\NFLStats\data"
@@ -232,8 +233,11 @@ def expected_points_etl(base_path, season, week):
 
 if __name__ == "__main__":
     base_directory = r"C:\\NFLStats\\data"
+    previous_week = get_nfl_previous_week()
+
     years_to_process = [2025]
-    weeks_to_process = [11]
+    weeks_to_process = [previous_week]
+    
     for year in years_to_process:
         for week in weeks_to_process:
             expected_points_etl(base_directory, year, week)
