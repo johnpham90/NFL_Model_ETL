@@ -1,10 +1,15 @@
 from prefect import flow, task
 import os
+import sys
 import pandas as pd
 import psycopg2
 from sqlalchemy import create_engine
 from io import StringIO
 import time
+
+# Add parent directory to path
+parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
 # Base URL and save path

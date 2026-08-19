@@ -1,13 +1,16 @@
 from prefect import flow, task
 import os
+import sys
 import pandas as pd
 import psycopg2
 from sqlalchemy import create_engine
 from io import StringIO
 from typing import List
 import logging
-import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Add parent directory to path
+parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
 
@@ -674,7 +677,7 @@ if __name__ == "__main__":
     current_week = get_nfl_current_week() ## Current Week Api
     previous_week  = get_nfl_previous_week() ## Previous Week Api
 
-    weeks_to_process = [previous_week]  # Weeks 1-22
+    weeks_to_process = [current_week]  # Weeks 1-22
 
     # Run the master flow
     process_multiple_periods(
