@@ -8,17 +8,11 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from collections import defaultdict
 import re
+from Utilities.db_utilis import DB_PARAMS
 
 class ESPNDepthUpdater:
     def __init__(self):
-        # Database connection parameters
-        self.DB_PARAMS = {
-            "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-            "database": "postgres",
-            "user": "postgres",
-            "password": "Football1!",
-            "port": 5432
-        }
+        self.DB_PARAMS = DB_PARAMS.copy()
         
         # Team mapping from ESPN to your database format
         self.team_mapping = {

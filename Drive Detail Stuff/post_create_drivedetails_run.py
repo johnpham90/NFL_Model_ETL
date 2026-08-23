@@ -6,6 +6,7 @@ import re
 import logging
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
+from Utilities.db_utilis import DATABASE_URL
 
  
 # Step 1: Execute the SQL query to fetch data
@@ -129,13 +130,7 @@ def update_database(parsed_df):
 
     try:
         # Connect to the database
-        conn = psycopg2.connect(
-            host="aws-0-us-west-1.pooler.supabase.com",
-            port=6543,
-            database="postgres",
-            user="postgres.dznwitnvhigmzjagvavn",
-            password="Football1!"
-        )
+        conn = psycopg2.connect(DATABASE_URL)
         cursor = conn.cursor()
 
         # Iterate through the parsed DataFrame and execute updates

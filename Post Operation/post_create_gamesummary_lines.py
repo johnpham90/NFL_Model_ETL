@@ -1,15 +1,9 @@
 from prefect import task, flow
 import psycopg2
 from contextlib import closing
+from Utilities.db_utilis import DB_PARAMS
 
-# Database connection settings
-DB_CONFIG = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
+DB_CONFIG = DB_PARAMS
 
 # Task to execute SQL updates
 @task

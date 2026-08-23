@@ -10,15 +10,7 @@ import logging
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
-
-# Database connection parameters
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
+from Utilities.db_utilis import DB_PARAMS
 
 def load_snap_starters_files(base_path, year, week):
     """

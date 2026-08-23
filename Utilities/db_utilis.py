@@ -1,14 +1,26 @@
+import os
+
 import psycopg2
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 import pandas as pd
+
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://postgres:Plusconsulting12!@db.dznwitnvhigmzjagvavn.supabase.co:5432/postgres",
+)
+_DATABASE = make_url(DATABASE_URL)
+DB_PARAMS = {
+    "host": _DATABASE.host,
+    "port": _DATABASE.port or 5432,
+    "database": _DATABASE.database,
+    "user": _DATABASE.username,
+    "password": _DATABASE.password,
+}
 
 def get_connection():
     """Create a connection to the Supabase database"""
     try:
-        # Hardcoded database URL
-        DATABASE_URL = "postgresql://postgres.dznwitnvhigmzjagvavn:Football1!@aws-0-us-west-1.pooler.supabase.com:6543/postgres"
-        
-        # Create SQLAlchemy engine
         engine = create_engine(DATABASE_URL)
         print('Successfully connected to the database!')
         return engine

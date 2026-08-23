@@ -23,5 +23,5 @@ DB_PARAMS = {
     "host": "localhost",
     "database": "NFL_Betting_Model",
     "user": "postgres",
-    "password": "Football1!"
+    "password": "Set via DATABASE_URL in Utilities/db_utilis.py"
 }

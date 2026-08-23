@@ -7,6 +7,7 @@ import pandas as pd
 import psycopg2
 from pathlib import Path
 import re
+from Utilities.db_utilis import DB_PARAMS
 
 # ============================================================================
 # CONFIGURATION
@@ -14,15 +15,6 @@ import re
 
 CSV_FILE = r'C:\NFL Betting Model\NFL-2022-Player-Prop-Results-1.csv'
 SEASON = 2022  # Set this to the season you're importing
-
-# Database connection parameters (Supabase PostgreSQL)
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
 
 # ============================================================================
 # FIELD MAPPING - YOUR SPECIFIED FIELDS + WEEK + SEASON

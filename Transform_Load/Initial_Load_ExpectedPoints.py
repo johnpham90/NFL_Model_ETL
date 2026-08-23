@@ -6,6 +6,7 @@ import psycopg2
 from sqlalchemy import create_engine
 from io import StringIO
 import time
+from Utilities.db_utilis import DB_PARAMS
 
 # Add parent directory to path
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,15 +59,6 @@ TEAM_MAPPING = {
         "Green Bay Packers": "GNB",
         "Tampa Bay Buccaneers": "TAM",
         "New England Patriots": "NWE"
-}
-
-# Database connection parameters
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432
 }
 
 @task

@@ -23,7 +23,7 @@ DB_PARAMS = {
     "host": "localhost",
     "database": "NFL_Betting_Model",
     "user": "postgres",
-    "password": "Football1!"
+    "password": "Set via DATABASE_URL in Utilities/db_utilis.py"
 }
 This configuration is used for all database interactions, including loading data and schema validation.
 

@@ -1,6 +1,7 @@
 import pandas as pd
 import re
 from sqlalchemy import create_engine, text
+from Utilities.db_utilis import DATABASE_URL
 from typing import List
 
 # --- ensure pandas options tree is healthy (fix iterrows crash path) ---
@@ -10,18 +11,7 @@ except Exception:
     import pandas._config.config as _pdconf
     _pdconf.reset_option("mode.*")
 
-# Database connection parameters
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
-
-# SQLAlchemy connection string
-CONN_STR = f"postgresql+psycopg2://{DB_PARAMS['user']}:{DB_PARAMS['password']}@{DB_PARAMS['host']}:{DB_PARAMS['port']}/{DB_PARAMS['database']}"
-engine = create_engine(CONN_STR)
+engine = create_engine(DATABASE_URL)
 
 # --- helper to read SQL safely with SQLAlchemy 2.x + pandas 2.x ---
 def read_sql(query: str) -> pd.DataFrame:

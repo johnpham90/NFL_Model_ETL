@@ -2,6 +2,7 @@ import psycopg2
 from typing import Optional, List, Tuple
 import logging
 from urllib.parse import urlparse
+from Utilities.db_utilis import DATABASE_URL
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -235,7 +236,7 @@ class PlayerPropLineUpdater:
 
 def main():
     # Your Supabase PostgreSQL connection string
-    connection_string = "postgresql://postgres.dznwitnvhigmzjagvavn:Football1!@aws-0-us-west-1.pooler.supabase.com:6543/postgres"
+    connection_string = DATABASE_URL
     
     try:
         # Create updater instance with connection string

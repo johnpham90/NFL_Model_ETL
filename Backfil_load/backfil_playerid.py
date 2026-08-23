@@ -3,17 +3,7 @@ import pandas as pd
 import psycopg2
 from io import StringIO
 from typing import List
-
-# =========================
-# Database connection
-# =========================
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432
-}
+from Utilities.db_utilis import DB_PARAMS
 
 # =========================
 # Utilities

@@ -9,18 +9,11 @@ import psycopg2
 from fuzzywuzzy import fuzz
 from fuzzywuzzy import process
 import re
+from Utilities.db_utilis import DB_PARAMS
 
 # ============================================================================
 # CONFIGURATION
 # ============================================================================
-
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
 
 # Manual name mappings for known name changes
 NAME_MAPPINGS = {

@@ -6,15 +6,7 @@ from sqlalchemy import create_engine
 from io import StringIO
 from typing import List
 import logging
-
-# Database connection parameters
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
+from Utilities.db_utilis import DB_PARAMS
 
 @task
 def load_backfill_targets(file_path: str) -> List[tuple]:

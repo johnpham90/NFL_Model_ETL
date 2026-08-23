@@ -3,6 +3,7 @@ import sqlalchemy as sa
 from sqlalchemy import create_engine, inspect
 import logging
 from typing import Optional
+from Utilities.db_utilis import DATABASE_URL
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -667,7 +668,7 @@ def main():
     Example usage of the CSV to DB loader.
     """
     # Database connection string - UPDATE THIS WITH YOUR ACTUAL CONNECTION
-    CONNECTION_STRING = "postgresql://postgres.dznwitnvhigmzjagvavn:Football1!@aws-0-us-west-1.pooler.supabase.com:6543/postgres"
+    CONNECTION_STRING = DATABASE_URL
     
     # CSV file path - UPDATE THIS WITH YOUR ACTUAL FILE PATH
     CSV_FILE_PATH = "C:\\NFL Predictive Model\\ETL\\NFL_Model_ETL\\nfl_props_2025_weeks_1_6.csv"

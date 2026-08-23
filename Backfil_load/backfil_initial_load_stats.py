@@ -9,17 +9,8 @@ import logging
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from Utilities.week_api import get_nfl_current_week
+from Utilities.db_utilis import DB_PARAMS
 
-
-
-# Database connection parameters
-DB_PARAMS = {
-    "host": "db.dznwitnvhigmzjagvavn.supabase.co",
-    "database": "postgres",
-    "user": "postgres",
-    "password": "Football1!",
-    "port": 5432 
-}
 
 
 @task
