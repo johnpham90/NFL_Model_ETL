@@ -1,6 +1,35 @@
 """
-NFL Player Props Scraper - Saves each week to organized folder structure
-Folder: C:/NFLStats/data/2025/Week_{X}/2025_WeekX_Player_Prop_Lines.csv
+NFL Player Props Scraper - Current Season
+===========================================
+
+This module scrapes current NFL player props from The Odds API and saves
+them to organized weekly CSV files for later database loading.
+
+Features:
+    - Auto-detect current NFL week
+    - Scrape only current week's games (not historical)
+    - Save to organized folder structure
+    - Handle all major player prop markets
+    - Use DraftKings as primary bookmaker
+
+Markets Scraped:
+    - player_pass_tds: Passing Touchdowns
+    - player_pass_yds: Passing Yards
+    - player_rush_yds: Rushing Yards
+    - player_reception_yds: Receiving Yards
+    - player_receptions: Receptions
+    - player_anytime_td: Anytime Touchdown Scorer
+
+Output Structure:
+    C:/NFLStats/data/2025/Week_{X}/2025_WeekX_Player_Prop_Lines.csv
+
+Usage:
+    # Run as main script to scrape current week
+    python currentseason_playerpropsline.py
+
+API:
+    Uses The Odds API (api.the-odds-api.com)
+    Requires valid API key for access.
 """
 
 import requests

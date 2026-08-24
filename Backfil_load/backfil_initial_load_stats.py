@@ -1,3 +1,53 @@
+"""
+NFL Stats Initial Load - Excel to Database
+============================================
+
+This module loads weekly NFL statistics from Excel files into the PostgreSQL
+database. It handles all stat types including player stats, team stats, and
+drive details.
+
+Data Flow:
+    1. Load Excel files from organized directory structure
+    2. Standardize column names (lowercase, no spaces)
+    3. Map team names to 3-letter team IDs
+    4. Generate game summary IDs for linking
+    5. Load data into appropriate database tables
+
+Directory Structure Expected:
+    base_path/
+        2024/
+            Week_1/
+                2024_Week1_Passing_Stats.xlsx
+                2024_Week1_Rushing_Stats.xlsx
+                2024_Week1_Defense_Stats.xlsx
+                ...
+
+Supported File Types:
+    - Player_Offense_Stats
+    - Player_Defense_Stats
+    - Passing_Stats
+    - Rushing_Stats
+    - Receiving_Stats
+    - Kicking_Stats
+    - Returns_Stats
+    - Defense_Stats
+    - Drives_Details
+    - Drives_Stats
+    - Team_Stats_Stats
+    - Game_Summary_Stats
+
+Usage:
+    # Load files for a specific week
+    dataframes = load_excel_files(base_path, "2024", "Week_1")
+    dataframes = populate_team_ids(dataframes)
+    dataframes = assign_gamesummary_ids(dataframes)
+    load_to_database(dataframes)
+
+Team Mapping:
+    Handles historical team names (St. Louis Rams, San Diego Chargers, etc.)
+    and maps them to current 3-letter codes.
+"""
+
 from prefect import flow, task
 import os
 import pandas as pd
@@ -7,6 +57,8 @@ from io import StringIO
 from typing import List
 import logging
 import sys
+
+# Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from Utilities.week_api import get_nfl_current_week
 from Utilities.db_utilis import DB_PARAMS

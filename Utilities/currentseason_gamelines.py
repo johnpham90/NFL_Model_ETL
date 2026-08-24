@@ -1,8 +1,37 @@
+"""
+NFL Game Lines Updater (The Odds API)
+=====================================
+
+This module fetches current NFL betting odds from The Odds API and updates
+the currentseasonschedule table with spread and over/under lines.
+
+Features:
+    - Fetch spreads and totals from DraftKings via The Odds API
+    - Map API team names to database team codes
+    - Update database with current betting lines
+    - Display API usage/quota information
+
+Usage:
+    updater = NFLOddsAPIUpdater(api_key="your_api_key")
+    
+    # Get current week's odds
+    api_data = updater.get_nfl_odds_from_api()
+    
+    # Parse and match with database games
+    parsed_odds = updater.parse_api_odds(api_data)
+
+API:
+    Uses The Odds API (api.the-odds-api.com)
+    Requires valid API key for access.
+"""
+
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
 import sys
 import os
+
+# Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from Utilities.week_api import get_nfl_current_week
 from Utilities.db_utilis import get_connection, execute_query

@@ -1,9 +1,50 @@
+"""
+Drive Stats - Time End Calculator
+===================================
+
+This module calculates the end time and end quarter for drives in the
+drivestats table based on start time and total time of possession.
+
+Calculation Logic:
+    1. Parse time_start as MM:SS to seconds
+    2. Parse time_total (possession time) to seconds
+    3. Calculate time_end by subtracting from start
+    4. Handle quarter spanning (Q1->Q2, Q3->Q4 only)
+    5. Apply era-specific overtime rules
+
+Quarter Spanning Rules:
+    - Q1 can span into Q2 (same half)
+    - Q2 cannot span into Q3 (halftime break)
+    - Q3 can span into Q4 (same half)
+    - Q4 cannot span into OT (different period)
+    - OT periods are self-contained
+
+Overtime Duration:
+    - Pre-2017: 15 minutes (900 seconds)
+    - 2017+ Regular Season: 10 minutes (600 seconds)
+    - 2017+ Playoffs: 15 minutes (900 seconds)
+
+Output Fields:
+    - time_end: MM:SS format remaining in quarter/period
+    - end_quarter: Quarter number where drive ended (1-6)
+
+Usage:
+    # Run SQL update for specific game
+    python post_create_drivestats_time.py
+
+Note:
+    Modular SQL can be adjusted for different games by changing
+    the WHERE clause gamesummaryid filter.
+"""
+
 import sys
 from sqlalchemy import text
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 
-# Connect to the DB
+# Connect to the database
 engine = get_connection()
 if engine is None:
     raise Exception("Failed to connect to the database.")

@@ -1,3 +1,30 @@
+"""
+Database Utilities Module for NFL Model ETL
+============================================
+
+This module provides database connection and query execution utilities for
+connecting to the Supabase PostgreSQL database used in the NFL Model ETL pipeline.
+
+Features:
+    - Database connection management using SQLAlchemy
+    - Query execution with results returned as pandas DataFrames
+    - Centralized database configuration parameters
+
+Usage:
+    from Utilities.db_utilis import get_connection, execute_query, DB_PARAMS
+    
+    # Get database engine
+    engine = get_connection()
+    
+    # Execute a query
+    df = execute_query("SELECT * FROM stats.gamesummary LIMIT 10")
+
+Dependencies:
+    - psycopg2: PostgreSQL adapter for Python
+    - sqlalchemy: SQL toolkit and ORM
+    - pandas: Data manipulation library
+"""
+
 import os
 
 import psycopg2

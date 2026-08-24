@@ -1,3 +1,32 @@
+"""
+NFL Current Season Weather Forecast Tool
+=========================================
+
+This module fetches weather forecast data for upcoming NFL games in the current
+season using the Open-Meteo API. It retrieves weather conditions expected at
+game time for each stadium location.
+
+Features:
+    - Auto-detect current NFL week based on upcoming games
+    - Fetch weather forecasts for specific weeks or date ranges
+    - Handle dome stadiums appropriately
+    - Cache API responses to reduce unnecessary calls
+    - Convert WMO weather codes to human-readable descriptions
+
+Usage:
+    weather_tool = NFLCurrentSeasonWeather()
+    weather_tool.connect_database()
+    
+    # Get games for current week
+    weeks = weather_tool.get_current_nfl_week(season=2025)
+    games = weather_tool.get_games_for_week(season=2025, weeks=weeks)
+
+Dependencies:
+    - openmeteo_requests: Open-Meteo API client
+    - requests_cache: Caching for API responses
+    - retry_requests: Automatic retry logic
+"""
+
 import pandas as pd
 import logging
 from datetime import datetime, timedelta
@@ -8,6 +37,7 @@ import requests_cache
 from retry_requests import retry
 from sqlalchemy import text
 
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 

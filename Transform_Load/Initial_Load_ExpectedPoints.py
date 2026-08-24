@@ -1,3 +1,43 @@
+"""
+Expected Points Load Pipeline
+==============================
+
+This module loads Expected Points Added (EPA) data from Excel files into
+the PostgreSQL database. EPA is an advanced metric that measures play value.
+
+Expected Points Concepts:
+    - EPA measures how much a play changed expected points
+    - Positive EPA = play improved team's scoring expectation
+    - Negative EPA = play hurt team's scoring expectation
+    - Used for advanced analytics and player evaluation
+
+ETL Pipeline Steps:
+    1. Load ExpectedPoints Excel files from week directory
+    2. Map team names to database codes
+    3. Generate game summary IDs
+    4. Handle duplicate detection
+    5. Load to database with ON CONFLICT handling
+
+Features:
+    - Dynamic column creation for new fields
+    - Temp table approach for efficient loading
+    - Duplicate row detection and skipping
+    - Transaction-based loading for data integrity
+    - Built with Prefect for workflow orchestration
+
+Usage:
+    # Run for a specific week
+    run_expected_points_flow(season=2024, week=5)
+    
+    # Or use previous week detection
+    from Utilities.week_api import get_nfl_previous_week
+    week = get_nfl_previous_week()
+    run_expected_points_flow(season=2024, week=week)
+
+Database Table:
+    stats.expectedpoints - EPA metrics per play
+"""
+
 from prefect import flow, task
 import os
 import sys
@@ -8,12 +48,12 @@ from io import StringIO
 import time
 from Utilities.db_utilis import DB_PARAMS
 
-# Add parent directory to path
+# Add parent directory to path for imports
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
 
-# Base URL and save path
+# Base path for data files
 save_path = r"C:\NFLStats\data"
 
 # Team mapping dictionary

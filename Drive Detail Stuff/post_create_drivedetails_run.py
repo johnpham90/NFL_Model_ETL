@@ -1,9 +1,43 @@
+"""
+Drive Details - Run Play Parser
+=================================
+
+This module parses run play descriptions from the drivedetails table and
+extracts structured information about each rushing play.
+
+Fields Extracted:
+    - play_type: "Run" for all processed plays
+    - primary_player: Ball carrier name
+    - yards: Net yards gained/lost
+    - result: "Gain", "No Gain", or preserved "Fumble"
+
+Query Filters:
+    - play_type IS NULL (not yet parsed)
+    - time IS NOT NULL (valid play)
+    - Excludes: Timeouts, spikes, onside kicks, interceptions, challenges
+
+Result Logic:
+    - Preserves existing "Fumble" results
+    - Sets "No Gain" for 0 or negative yards
+    - Sets "Gain" for positive yards
+
+Usage:
+    # Run as script to parse and update all unprocessed run plays
+    python post_create_drivedetails_run.py
+
+Note:
+    Processes in batches of 3000 rows for efficiency.
+    Run multiple times to process all records.
+"""
+
 import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd
 import sys
 import re
 import logging
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 from Utilities.db_utilis import DATABASE_URL

@@ -1,6 +1,43 @@
 """
-2025 NFL Player Props Scraper - MULTI API KEY SUPPORT
-Rotates through multiple API keys to combine credit pools
+2025 NFL Player Props Multi-API Key Scraper
+=============================================
+
+This module scrapes NFL player props using multiple API keys to maximize
+credit usage across accounts. It handles the full 2025 regular season.
+
+Multi-API Key Features:
+    - Rotate through multiple API keys automatically
+    - Check quota before each request
+    - Switch to next key when credits run low
+    - Track usage across all keys
+    - Combine credit pools for larger scrapes
+
+Week Schedule:
+    - Processes Weeks 1-6 of 2025 season
+    - Configurable week date ranges
+    - Expected game counts per week (accounting for bye weeks)
+
+Markets Scraped:
+    - player_pass_tds: Passing Touchdowns
+    - player_pass_yds: Passing Yards
+    - player_rush_yds: Rushing Yards
+    - player_reception_yds: Receiving Yards
+    - player_receptions: Receptions
+    - player_anytime_td: Anytime Touchdown Scorer
+
+Usage:
+    # Add your API keys to API_KEYS list
+    API_KEYS = ["key1", "key2", "key3"]
+    
+    # Run scraper
+    python findmissing_prop.py
+
+Output:
+    nfl_props_2025_weeks_1_6.csv
+
+API:
+    Uses The Odds API (api.the-odds-api.com)
+    Multiple keys allow for extended scraping sessions.
 """
 
 import requests

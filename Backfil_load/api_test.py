@@ -1,5 +1,39 @@
 """
-Re-scrape games with <20 props using additional/alternative markets
+NFL Player Props Re-Scraper (Enhanced Markets)
+================================================
+
+This module re-scrapes player props for games that have fewer than 20 props
+using additional markets not included in the original scrape.
+
+Enhanced Market List:
+    Original Markets:
+        - player_pass_tds, player_pass_yds
+        - player_rush_yds, player_reception_yds
+        - player_receptions, player_anytime_td
+    
+    Additional Markets:
+        - player_pass_completions, player_pass_attempts
+        - player_pass_interceptions, player_rush_attempts
+        - player_1st_td, player_last_td
+        - player_tackles_assists, player_kicking_points
+
+Features:
+    - Identify games with low prop counts (< 20)
+    - Re-scrape with expanded market list
+    - Merge new props with existing data
+    - Output enhanced CSV file
+
+Usage:
+    # Automatically processes games with < 20 props
+    python api_test.py
+
+Input/Output:
+    Input: nfl_props_2023_FRESH.csv
+    Output: nfl_props_2023_ENHANCED.csv
+
+API:
+    Uses The Odds API historical endpoint.
+    API key required for access.
 """
 
 import requests

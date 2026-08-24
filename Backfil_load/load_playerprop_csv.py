@@ -1,6 +1,45 @@
 """
-NFL Player Props Database Loader
-Loads prop data into PostgreSQL (Supabase)
+NFL Player Props CSV Database Loader
+======================================
+
+This module loads historical player prop betting data from CSV files into
+the PostgreSQL database. It handles data transformation, team code
+normalization, and game summary ID generation.
+
+Field Mapping:
+    CSV Column      -> Database Column
+    Week            -> week (parsed: "20W01" -> 1)
+    Hteam           -> hometeamid
+    Ateam           -> awayteamid
+    Player          -> player
+    Betting Event   -> betting_event
+    Team            -> teamid
+    POS             -> pos
+    PropLine        -> prop_line
+    O-Odds          -> over_odds
+    U-Odds          -> under_odds
+    O-Result        -> stats_results
+    O-Margin        -> margin
+    O-W/L/P         -> results
+
+Team Code Normalization:
+    - TB -> TAM (Tampa Bay)
+    - GB -> GNB (Green Bay)
+    - KC -> KAN (Kansas City)
+    - NE -> NWE (New England)
+    - NO -> NOR (New Orleans)
+    - SF -> SFO (San Francisco)
+    - LVS -> LVR (Las Vegas)
+    - JAC -> JAX (Jacksonville)
+
+Usage:
+    # Load 2022 season props
+    df = load_csv(CSV_FILE)
+    df = transform_data(df, SEASON)
+    insert_to_database(df)
+
+Database Table:
+    stats.playerpropline - Player prop lines with betting data
 """
 
 import pandas as pd

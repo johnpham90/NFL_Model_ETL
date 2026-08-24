@@ -1,3 +1,51 @@
+"""
+NFL Stats Initial Load Pipeline
+=================================
+
+This module is the main entry point for loading weekly NFL statistics from
+Excel files into the PostgreSQL database. It orchestrates the full ETL
+process using Prefect for workflow management.
+
+ETL Pipeline Steps:
+    1. Load Excel files from organized directory structure
+    2. Standardize column names (lowercase, no spaces)
+    3. Map team names to 3-letter database codes
+    4. Generate game summary IDs for data linking
+    5. Load data into appropriate database tables
+
+Directory Structure Expected:
+    base_path/
+        {YEAR}/
+            Week_{N}/
+                {YEAR}_Week{N}_Passing_Stats.xlsx
+                {YEAR}_Week{N}_Rushing_Stats.xlsx
+                {YEAR}_Week{N}_Receiving_Stats.xlsx
+                {YEAR}_Week{N}_Defense_Stats.xlsx
+                {YEAR}_Week{N}_Kicking_Stats.xlsx
+                {YEAR}_Week{N}_Returns_Stats.xlsx
+                {YEAR}_Week{N}_Team_Stats_Stats.xlsx
+                {YEAR}_Week{N}_Game_Summary_Stats.xlsx
+                {YEAR}_Week{N}_Drives_Stats.xlsx
+                {YEAR}_Week{N}_Drives_Details.xlsx
+
+Features:
+    - Automatic current/previous week detection via API
+    - Team name to ID mapping (handles historical team names)
+    - Unique game summary ID generation
+    - Built with Prefect for orchestration and monitoring
+
+Usage:
+    # Run for previous week (default)
+    python Initial_Load.py
+    
+    # Or import and run specific week
+    from Transform_Load.Initial_Load import run_etl_flow
+    run_etl_flow(year="2024", week="Week_5")
+
+Note:
+    Uses API to detect current NFL week and processes the previous week.
+"""
+
 from prefect import flow, task
 import os
 import sys
@@ -8,7 +56,7 @@ from io import StringIO
 from typing import List
 import logging
 
-# Add parent directory to path
+# Add parent directory to path for imports
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week

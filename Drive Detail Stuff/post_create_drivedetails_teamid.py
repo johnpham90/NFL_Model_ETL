@@ -1,9 +1,44 @@
+"""
+Drive Details - Team ID Assignment
+====================================
+
+This module assigns team IDs to individual plays in the drivedetails table
+by correlating play times with drive information from the drivestats table.
+
+Process:
+    1. Load all drives for a game with valid start/end times
+    2. Convert times to total game seconds for comparison
+    3. For each play, find which drive it belongs to based on time
+    4. Assign the drive's teamid to the play
+
+Time Calculation:
+    - Regular quarters: 15 minutes each (900 seconds)
+    - Overtime (2017+ regular season): 10 minutes
+    - Overtime (2017+ playoffs / pre-2017): 15 minutes
+    - Game seconds = (quarter-1)*900 + (900 - time_remaining)
+
+Batch Processing:
+    - Processes by season/week combinations
+    - Updates all plays for a game in a single transaction
+    - Progress tracking by game
+
+Usage:
+    # Process all games missing team IDs
+    process_season_week(season=2024, week=1, engine=engine)
+
+Note:
+    Requires drivestats table to have valid time_start and time_end values.
+    Some plays may not match if times are invalid or missing.
+"""
+
 import pandas as pd
 from sqlalchemy import create_engine, text
 import sys
 import logging
 import time
 from datetime import datetime
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

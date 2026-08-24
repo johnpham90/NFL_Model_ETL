@@ -1,3 +1,43 @@
+"""
+NFL Historical Game Weather Data Gatherer
+==========================================
+
+This module retrieves historical weather data for completed NFL games using
+the Open-Meteo Archive API. It stores weather conditions at game time in the
+gameweather table.
+
+Features:
+    - Fetch weather data for games with stadium coordinates
+    - Use neutral_site location when applicable (e.g., Super Bowl)
+    - Handle both dome and outdoor stadiums
+    - Cache API responses to reduce unnecessary calls
+    - Convert WMO weather codes to readable descriptions
+    - Find games missing weather data for batch processing
+
+Weather Data Collected:
+    - Temperature (Fahrenheit)
+    - Humidity (%)
+    - Wind speed and direction
+    - Precipitation
+    - Weather code (Clear, Cloudy, Rain, Snow, etc.)
+
+Usage:
+    gatherer = NFLStadiumDataGatherer()
+    gatherer.connect_database()
+    
+    # Get games missing weather
+    games = gatherer.get_games_missing_weather()
+    
+    # Fetch and store weather for each game
+    for game in games:
+        weather = gatherer.fetch_weather(game)
+        gatherer.save_weather(weather)
+
+API:
+    Uses Open-Meteo Archive API (archive-api.open-meteo.com)
+    Free tier with caching for efficiency.
+"""
+
 import pandas as pd
 import logging
 from datetime import datetime, timedelta
@@ -9,6 +49,7 @@ from retry_requests import retry
 from sqlalchemy import text
 import numpy as np
 
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 

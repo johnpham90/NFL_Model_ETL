@@ -1,20 +1,42 @@
-## Updates currentseasonschedule table with the weeks from/since bye week
-## ensure that the bye week, and the current season schedule is loaded first
-## Run once at the begining of the season
+"""
+Current Season Bye Week Distance Calculator
+============================================
 
-import sys
+This module calculates the number of weeks from or since each team's bye week
+for the current season schedule. The "weeks from bye" metric is useful for
+analyzing team freshness and predicting game outcomes.
+
+Calculation Logic:
+    - Positive values: Weeks UNTIL the bye week (before bye)
+    - Negative values: Weeks SINCE the bye week (after bye)
+    - Zero: The bye week itself
+
+Features:
+    - Update hometeam_weeks_from_bye and awayteam_weeks_from_bye columns
+    - Uses the byeweek reference table for bye week lookup
+    - Built with Prefect for workflow orchestration
+    - Includes pre/post update verification logging
+
+Prerequisites:
+    - Bye week data must be loaded in stats.byeweek table
+    - Current season schedule must be imported first
+    - Should be run once at the beginning of each season
+
+Usage:
+    from Utilities.currentseason_bye_weekfrom_calculation import update_current_season_schedule
+    update_current_season_schedule()
+"""
+
 import logging
 import time
 from datetime import datetime
 from sqlalchemy import text
 
-# Prefect imports
+# Prefect workflow orchestration imports
 from prefect import task, flow
 from prefect.logging import get_run_logger
 
-# Your existing imports
-sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
-from Utilities.db_utilis import get_connection
+from db_utilis import get_connection
 
 # ============================================================================
 # TASKS (your existing functions with @task decorator)
@@ -154,7 +176,7 @@ def update_current_season_schedule():
     overall_start = time.time()
     
     # Current season (as string to match currentseasonschedule table)
-    current_season = "2025"
+    current_season = "2026"
     
     try:
         with engine.begin() as connection:

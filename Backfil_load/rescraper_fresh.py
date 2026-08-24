@@ -1,3 +1,43 @@
+"""
+2023 NFL Player Props Re-Scraper
+=================================
+
+This module finds and re-scrapes missing player props from the 2023 NFL
+season. It compares the existing CSV against all games to identify gaps.
+
+Process:
+    1. Load all 2023 NFL games from API (regular + playoffs)
+    2. Compare against existing CSV to find missing props
+    3. Re-scrape games with 0 or few props
+    4. Parse and format props consistently
+    5. Append to existing dataset
+
+Season Coverage:
+    - Weeks 1-18: Regular Season (Sept 2023 - Jan 2024)
+    - Wild Card, Divisional, Conference, Super Bowl
+
+Features:
+    - Identify games with 0 props (completely missing)
+    - Identify games with < 20 props (partially scraped)
+    - Multiple query date attempts for historical data
+    - Consistent output format matching existing CSV
+
+Usage:
+    scraper = NFLPropsRescraper(api_key="your_key", existing_csv="props.csv")
+    
+    # Find all 2023 games
+    all_games = scraper.get_all_2023_games()
+    
+    # Find missing props
+    missing = scraper.find_missing_props(all_games, existing_df)
+    
+    # Re-scrape missing
+    new_props = scraper.rescrape_missing(missing)
+
+API:
+    Uses The Odds API historical endpoint for past game data.
+"""
+
 import requests
 import pandas as pd
 import time

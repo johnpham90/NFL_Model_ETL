@@ -1,9 +1,47 @@
+"""
+NFL Stadiums Data Loader
+=========================
+
+This module populates the nflstadiums table with accurate location data for
+all 32 NFL stadiums. This data is used for weather lookup and travel distance
+calculations.
+
+Stadium Data Includes:
+    - teamid: 3-letter team code
+    - stadium_name: Current stadium name
+    - city, state: Location
+    - latitude, longitude: GPS coordinates for weather API
+    - elevation: Altitude in meters (affects gameplay)
+    - surface: Field surface type (Grass, FieldTurf, etc.)
+    - capacity: Seating capacity
+    - opened: Year stadium opened
+    - dome: Boolean for indoor/outdoor
+
+All 32 Teams Included:
+    AFC East: BUF, MIA, NWE, NYJ
+    AFC North: BAL, CIN, CLE, PIT
+    AFC South: HOU, IND, JAX, TEN
+    AFC West: DEN, KAN, LAC, LVR
+    NFC East: DAL, NYG, PHI, WAS
+    NFC North: CHI, DET, GNB, MIN
+    NFC South: ATL, CAR, NOR, TAM
+    NFC West: ARI, LAR, SEA, SFO
+
+Usage:
+    # Load all stadium data
+    load_stadiums_to_database(NFL_STADIUMS)
+
+Note:
+    Coordinates are precisely positioned at each stadium for accurate
+    weather data retrieval from Open-Meteo API.
+"""
+
 import pandas as pd
 import logging
 from typing import Dict, List, Tuple
 from sqlalchemy import text
 
-# Import your database utility
+# Import database utilities
 import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd

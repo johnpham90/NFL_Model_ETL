@@ -1,7 +1,42 @@
+"""
+Drive Details - Penalty Parser (Full Backfill)
+===============================================
+
+This module parses play-by-play detail text to extract penalty information
+for ALL historical games using batch processing for efficiency.
+
+Batch Processing Features:
+    - Processes 10,000 rows per batch for memory efficiency
+    - Commits after each batch for safety
+    - Progress tracking with percentage complete
+    - Handles large datasets (millions of rows)
+
+Penalty Fields Extracted:
+    - penalty: "Penalty" if a penalty occurred, NULL otherwise
+    - penalty_accepted: "Accepted" or "Declined"
+    - penalized_player: Name of the player penalized
+    - penalty_yards: Number of yards for the penalty
+
+Usage:
+    # Run full backfill
+    python backfil_update_drivedetails_penaltyaccepted_batch.py
+
+Performance:
+    - ~10,000 rows processed per batch
+    - Progress updates after each batch
+    - Automatic column creation if needed
+
+Note:
+    This processes ALL penalty rows in the database.
+    For testing, use backfil_update_drivedetails_penaltyaccepted.py
+"""
+
 import sys
 import re
 import traceback
 from sqlalchemy import text
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

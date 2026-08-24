@@ -4,6 +4,38 @@ Matches players in playerpropline to playerhistory using fuzzy matching
 Handles: name changes, suffixes, apostrophes, hyphens, Roman numerals, trades
 """
 
+"""
+NFL Player Props - Player ID Matcher
+=====================================
+
+This module matches player names in the playerpropline table to player IDs
+from the playerhistory table using various matching strategies.
+
+Matching Strategies (in order of precedence):
+    1. Exact match - Direct name match with same team and season
+    2. Name mapping - Known name changes (e.g., "Darius Leonard" -> "Shaquille Leonard")
+    3. Normalized match - After removing suffixes, periods, apostrophes
+    4. Fuzzy match (same team) - Using Levenshtein distance for similar names
+    5. Cross-team exact - Player traded to different team
+    6. Cross-team fuzzy - Player traded with slight name variation
+
+Name Normalization:
+    - Remove periods and apostrophes (D.J. Moore -> DJ Moore)
+    - Remove hyphens or replace with spaces
+    - Remove suffixes (Jr., Sr., II, III, IV, etc.)
+    - Lowercase and strip whitespace
+
+Known Name Changes:
+    - Darius Leonard -> Shaquille Leonard
+    - Robby Anderson -> Robbie Chosen
+    - Hollywood Brown -> Marquise Brown
+    - And many others...
+
+Usage:
+    from playerprop.post_operation_player_prop_playerid import match_playerids
+    match_playerids()
+"""
+
 import pandas as pd
 import psycopg2
 from fuzzywuzzy import fuzz

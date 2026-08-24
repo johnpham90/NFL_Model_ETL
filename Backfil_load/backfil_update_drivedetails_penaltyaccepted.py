@@ -1,7 +1,39 @@
+"""
+Drive Details - Penalty Parser (Single Week)
+==============================================
+
+This module parses play-by-play detail text to extract penalty information
+and updates the drivedetails table with structured penalty data.
+
+Penalty Fields Extracted:
+    - penalty: "Penalty" if a penalty occurred, NULL otherwise
+    - penalty_accepted: "Accepted" or "Declined"
+    - penalized_player: Name of the player penalized
+    - penalty_yards: Number of yards for the penalty
+
+Parsing Patterns:
+    - "Penalty on [Player], [X] yards" -> Accepted
+    - "Penalty declined" -> Declined
+    - Multiple regex patterns for different play description formats
+
+Scope:
+    This version processes a SINGLE season/week for testing.
+    Use backfil_update_drivedetails_penaltyaccepted_batch.py for full backfill.
+
+Usage:
+    # Process 2024 Week 1 penalties
+    python backfil_update_drivedetails_penaltyaccepted.py
+
+Note:
+    Will automatically add penalty columns to table if they don't exist.
+"""
+
 import sys
 import re
 import traceback
 from sqlalchemy import text
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

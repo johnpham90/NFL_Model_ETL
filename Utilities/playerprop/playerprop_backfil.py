@@ -1,5 +1,35 @@
 """
-Scrape 2 missing Week 5 games and append to existing CSV
+Player Props Backfill - Missing Week 5 Games
+=============================================
+
+This module scrapes missing Week 5 player prop data and appends it to the
+existing CSV file. It handles games that were not captured in the original scrape.
+
+Features:
+    - Scrape specific missing games by event_id
+    - Use multiple API keys for extended quota
+    - Try multiple query dates to find available odds
+    - Parse and format props consistently with existing data
+    - Append new data to existing CSV without duplicates
+
+Missing Games Handled:
+    - Buffalo Bills vs New England Patriots (Week 5)
+    - Jacksonville Jaguars vs Kansas City Chiefs (Week 5)
+
+Markets Scraped:
+    - player_pass_tds: Passing Touchdowns
+    - player_pass_yds: Passing Yards
+    - player_rush_yds: Rushing Yards
+    - player_reception_yds: Receiving Yards
+    - player_receptions: Receptions
+    - player_anytime_td: Anytime Touchdown Scorer
+
+Usage:
+    # Run as main script
+    python playerprop_backfil.py
+
+API:
+    Uses The Odds API historical endpoint for past games.
 """
 
 import requests

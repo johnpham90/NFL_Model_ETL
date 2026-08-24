@@ -1,14 +1,47 @@
+"""
+Game Summary - Weeks From Bye Calculator (Backfill)
+====================================================
+
+This module calculates and updates the weeks_from_bye fields for all historical
+games in the gamesummary table. It determines how many weeks before or after
+each team's bye week a game occurred.
+
+Calculation Logic:
+    - Positive values: Weeks UNTIL the bye week (before bye)
+    - Negative values: Weeks SINCE the bye week (after bye)  
+    - Zero: The bye week itself (team not playing)
+
+Features:
+    - Process all seasons from 2004 to present
+    - Update both hometeam_weeks_from_bye and awayteam_weeks_from_bye
+    - Uses byeweek reference table for lookup
+    - Built with Prefect for workflow orchestration
+    - Includes verification logging before/after updates
+    - Single season processing available for testing
+
+Usage:
+    # Backfill all seasons
+    backfill_weeks_from_bye_all()
+    
+    # Single season
+    backfill_single_season(2024)
+
+Prerequisites:
+    - Bye week data must be loaded in stats.byeweek table
+    - Game summary data must exist for the season(s) being processed
+"""
+
 import sys
 import logging
 import time
 from datetime import datetime
 from sqlalchemy import text
 
-# Prefect imports
+# Prefect workflow orchestration imports
 from prefect import task, flow
 from prefect.logging import get_run_logger
 
-# Your existing imports
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

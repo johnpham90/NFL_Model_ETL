@@ -1,9 +1,44 @@
+"""
+Bye Week Builder
+=================
+
+This module calculates and stores bye weeks for each NFL team by analyzing
+the game schedule. It identifies weeks where teams did not play.
+
+Bye Week Detection Logic:
+    1. Pull all games for a season
+    2. Track which weeks each team played (home or away)
+    3. Find the missing week between Week 1 and current week
+    4. If exactly one week is missing, that's the bye week
+    5. Store in stats.byeweek table
+
+Features:
+    - Automatic bye week detection from schedule gaps
+    - Handles partial seasons (before all byes occur)
+    - Upsert logic: Update existing records or insert new ones
+    - Skip teams with multiple missing weeks (bye not yet determined)
+    - Built with Prefect for workflow orchestration
+
+Usage:
+    # Build bye weeks for a specific season
+    build_bye_week_flow(season=2024)
+
+    # Can specify current_week for partial season analysis
+    bye_df = compute_bye_weeks(games_df, current_week=12)
+
+Note:
+    Run after game schedule is loaded. Can be run mid-season to
+    populate bye weeks that have already occurred.
+"""
+
 from prefect import task, flow
 from sqlalchemy import text, MetaData, Table, Column, String, Integer
 import pandas as pd
 import sys
 from typing import List, Dict
 from sqlalchemy import create_engine
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

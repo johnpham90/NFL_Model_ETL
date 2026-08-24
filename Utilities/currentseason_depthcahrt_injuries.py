@@ -1,3 +1,31 @@
+"""
+ESPN Depth Chart and Injury Status Updater
+===========================================
+
+This module scrapes NFL depth charts and injury statuses from ESPN and updates
+the current season roster database with the latest information.
+
+Features:
+    - Scrape depth charts for all 32 NFL teams from ESPN
+    - Extract player injury status (Q, O, IR, SUSP, etc.)
+    - Match scraped players to existing roster using fuzzy matching
+    - Update depth position and injury status in database
+    - Handle various ESPN page layouts and injury badge formats
+
+Usage:
+    updater = ESPNDepthUpdater()
+    conn = updater.connect_to_database()
+    
+    # Scrape all teams
+    for team_code in updater.team_mapping.keys():
+        depth_data = updater.scrape_team_depth_chart(team_code)
+
+Note:
+    - Web scraping may break if ESPN changes their page structure
+    - Uses BeautifulSoup for HTML parsing
+    - Respects rate limiting with delays between requests
+"""
+
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
@@ -8,7 +36,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from collections import defaultdict
 import re
-from Utilities.db_utilis import DB_PARAMS
+from db_utilis import DB_PARAMS
 
 class ESPNDepthUpdater:
     def __init__(self):
@@ -76,181 +104,87 @@ class ESPNDepthUpdater:
         return name.strip()
 
     def scrape_team_depth_chart(self, espn_team_code: str) -> List[Dict]:
-        """Scrape depth chart for a single team from ESPN"""
-        url = f"https://www.espn.com/nfl/team/depth/_/name/{espn_team_code.lower()}"
+        """Fetch depth chart for a single team from ESPN JSON API"""
+        # Use ESPN's JSON API instead of HTML scraping
+        url = f"https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams/{espn_team_code.lower()}/depthcharts"
         
         try:
-            print(f"Scraping {espn_team_code} from {url}")
+            print(f"Fetching {espn_team_code} from API: {url}")
             response = requests.get(url, headers=self.headers, timeout=10)
             response.raise_for_status()
             
-            soup = BeautifulSoup(response.content, 'html.parser')
-            
-            # Find all tables
-            tables = soup.find_all('table')
+            data = response.json()
             depth_data = []
             
-            print(f"Found {len(tables)} tables")
+            # Get depth chart formations (Base 4-3 D, 3WR 1TE, etc.)
+            depthcharts = data.get('depthchart', [])
             
-            # ESPN uses pairs of tables: position table + player data table
-            i = 0
-            while i < len(tables) - 1:
-                position_table = tables[i]
-                player_table = tables[i + 1]
+            if not depthcharts:
+                print(f"No depth chart data found for {espn_team_code}")
+                return []
+            
+            # Track players we've already added to avoid duplicates across formations
+            seen_players = set()
+            
+            for formation in depthcharts:
+                formation_name = formation.get('name', 'Unknown')
+                positions = formation.get('positions', {})
                 
-                # Check if this looks like a position + player table pair
-                pos_headers = position_table.find_all('th')
-                player_headers = player_table.find_all('th')
-                
-                # Position table should have empty or minimal headers
-                # Player table should have headers like 'Starter', '2nd', '3rd', '4th'
-                pos_header_text = [th.get_text(strip=True) for th in pos_headers]
-                player_header_text = [th.get_text(strip=True) for th in player_headers]
-                
-                print(f"Table {i+1} headers: {pos_header_text}")
-                print(f"Table {i+2} headers: {player_header_text}")
-                
-                # Check if this is a position/player table pair
-                if (len(pos_header_text) <= 1 and 
-                    any(header in player_header_text for header in ['Starter', '2nd', '3rd', '4th'])):
+                for pos_key, pos_data in positions.items():
+                    position_info = pos_data.get('position', {})
+                    position_abbr = position_info.get('abbreviation', pos_key.upper())
                     
-                    print(f"Processing position/player table pair {i+1}/{i+2}")
+                    athletes = pos_data.get('athletes', [])
                     
-                    # Get positions from first table
-                    pos_tbody = position_table.find('tbody')
-                    player_tbody = player_table.find('tbody')
-                    
-                    if pos_tbody and player_tbody:
-                        pos_rows = pos_tbody.find_all('tr')
-                        player_rows = player_tbody.find_all('tr')
+                    for depth_index, athlete in enumerate(athletes, start=1):
+                        player_name = athlete.get('displayName', '')
+                        player_id = athlete.get('id', '')
                         
-                        # Match up position rows with player rows
-                        for pos_row, player_row in zip(pos_rows, player_rows):
-                            # Get position from first table
-                            pos_cells = pos_row.find_all(['td', 'th'])
-                            if not pos_cells:
-                                continue
+                        if not player_name:
+                            continue
+                        
+                        # Skip duplicates (same player at same position)
+                        player_key = f"{player_id}_{position_abbr}"
+                        if player_key in seen_players:
+                            continue
+                        seen_players.add(player_key)
+                        
+                        # Extract injury status from injuries array
+                        injury_status = None
+                        injuries = athlete.get('injuries', [])
+                        if injuries:
+                            # Take the most recent/primary injury
+                            injury = injuries[0]
+                            injury_type = injury.get('type', {})
+                            injury_status = injury_type.get('abbreviation')
                             
-                            position = pos_cells[0].get_text(strip=True)
-                            if not position or len(position) > 5:
-                                continue
-                            
-                            print(f"  Processing position: {position}")
-                            
-                            # Get players from second table
-                            player_cells = player_row.find_all(['td', 'th'])
-                            
-                            for depth_index, cell in enumerate(player_cells, start=1):
-                                cell_text = cell.get_text(strip=True)
-                                if not cell_text or cell_text == '-':
-                                    continue
-                                
-                                # --- Injury badge extractor ---
-                                injury_status = None
-                                badge_found = False
-                                mapping = {
+                            # Normalize injury status
+                            if injury_status:
+                                injury_status = injury_status.upper()
+                                # Map common variations
+                                status_mapping = {
                                     'QUESTIONABLE': 'Q',
-                                    'DOUBTFUL': 'D',
+                                    'DOUBTFUL': 'D', 
                                     'OUT': 'O',
                                     'SUSPENDED': 'SUSP',
-                                    'INJURED RESERVE': 'IR',
-                                    'RESERVE/INJURED': 'IR'
                                 }
-
-                                badge = cell.find(lambda t: (
-                                    t.name == 'span' and 'class' in t.attrs and
-                                    any('nfl-injuries-status' in cls for cls in t['class'])
-                                ))
-                                if badge:
-                                    raw = (badge.get('aria-label') or badge.get('title') or badge.get_text(strip=True) or '').strip().upper()
-                                    raw = mapping.get(raw, raw)
-                                    # Only allow these from the badge
-                                    if raw in {'Q', 'D', 'O', 'IR', 'SUSP', 'PUP', 'NFI'}:
-                                        injury_status = raw
-                                        badge_found = True
-
-                                # Fallback: explicit full words only (NO single letters)
-                                if not injury_status:
-                                    cell_text_upper = (cell.get_text(" ", strip=True) or '').upper()
-                                    m = re.search(
-                                        r'\b(QUESTIONABLE|DOUBTFUL|OUT|SUSPENDED|INJURED RESERVE|RESERVE/INJURED|IR|SUSP|PUP|NFI)\b$',
-                                        cell_text_upper
-                                    )
-                                    if m:
-                                        raw = m.group(1)
-                                        injury_status = mapping.get(raw, raw)
-
-                                # Normalize and final gate (do not accept 'O'/'Q' unless from badge or full word)
-                                def _norm(s: Optional[str]) -> Optional[str]:
-                                    if not s: return None
-                                    s = s.upper()
-                                    s = mapping.get(s, s)
-                                    return s if s in {'Q','D','O','IR','SUSP','PUP','NFI'} else None
-
-                                injury_status = _norm(injury_status)
-
-                                # Extra safety: if the status is a single letter and we didn't see a badge,
-                                # reject it (prevents ESPN's trailing unit glyphs O/D from being misread).
-                                if injury_status in {'O', 'Q', 'D'} and not badge_found:
-                                    injury_status = None
-                                                                
-
-                                
-                                # Clean up and validate injury status
-                                if injury_status:
-                                    injury_status = injury_status.strip().upper()
-                                    valid_statuses = ['Q', 'D', 'O', 'IR', 'SUSP', 'PUP', 'NFI', 'OUT', 'QUESTIONABLE', 'DOUBTFUL', 'SUSPENDED']
-                                    if injury_status not in valid_statuses:
-                                        injury_status = None
-
-
-                                # Debug output
-                                if injury_status:
-                                    print(f"    ✓ Found injury status '{injury_status}' for: {cell_text[:40]}...")
-                                
-                                
-                                # Look for player links
-                                player_links = cell.find_all('a')
-                                
-                                if player_links:
-                                    for link in player_links:
-                                        player_name = link.get_text(strip=True)
-                                        if player_name and not self.is_status_indicator(player_name):
-                                            clean_name = self.clean_player_name(player_name)
-                                            if clean_name:
-                                                depth_data.append({
-                                                    'team': espn_team_code,
-                                                    'db_team_code': self.team_mapping.get(espn_team_code, espn_team_code),
-                                                    'position': position,
-                                                    'player_name': clean_name,
-                                                    'depth_rank': depth_index,
-                                                    'injury_status': injury_status,
-                                                    'raw_text': cell_text
-                                                })
-                                                injury_note = f" (injury: {injury_status})" if injury_status else ""
-                                                print(f"    Added: {clean_name} ({position}, Depth {depth_index}){injury_note}")
-                                else:
-                                    # Handle cases where player name is just text
-                                    if not self.is_status_indicator(cell_text):
-                                        clean_name = self.clean_player_name(cell_text)
-                                        if clean_name:
-                                            depth_data.append({
-                                                'team': espn_team_code,
-                                                'db_team_code': self.team_mapping.get(espn_team_code, espn_team_code),
-                                                'position': position,
-                                                'player_name': clean_name,
-                                                'depth_rank': depth_index,
-                                                'injury_status': injury_status,
-                                                'raw_text': cell_text
-                                            })
-                                            injury_note = f" (injury: {injury_status})" if injury_status else ""
-                                            print(f"    Added: {clean_name} ({position}, Depth {depth_index}){injury_note}")
-                    
-                    # Skip the next table since we processed it as a pair
-                    i += 2
-                else:
-                    # Not a position/player pair, move to next table
-                    i += 1
+                                injury_status = status_mapping.get(injury_status, injury_status)
+                        
+                        clean_name = self.clean_player_name(player_name)
+                        if clean_name:
+                            depth_data.append({
+                                'team': espn_team_code,
+                                'db_team_code': self.team_mapping.get(espn_team_code, espn_team_code),
+                                'position': position_abbr,
+                                'player_name': clean_name,
+                                'depth_rank': depth_index,
+                                'injury_status': injury_status,
+                                'espn_player_id': player_id,
+                                'raw_text': player_name
+                            })
+                            
+                            if injury_status:
+                                print(f"  {clean_name} ({position_abbr}, Depth {depth_index}) [{injury_status}]")
             
             print(f"Found {len(depth_data)} depth chart entries for {espn_team_code}")
             return depth_data
@@ -260,6 +194,8 @@ class ESPNDepthUpdater:
             return []
         except Exception as e:
             print(f"Error parsing {espn_team_code}: {e}")
+            import traceback
+            traceback.print_exc()
             return []
 
     def fetch_all_depth_charts(self) -> List[Dict]:

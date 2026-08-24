@@ -1,16 +1,57 @@
+"""
+Player History Builder
+=======================
+
+This module builds comprehensive player history records from snapcount and
+starter data across all seasons. It aggregates player participation data
+into a unified playerhistory table.
+
+Features:
+    - Collect data from both snapcounts (2012+) and starters (pre-2012) tables
+    - Normalize position groups (QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS)
+    - Detect mid-season trades by tracking team changes
+    - Categorize games as regular season or playoff
+    - Calculate total snaps and snap percentages
+    - Build unique player records with aggregated statistics
+
+Position Grouping:
+    - QB: Quarterback
+    - RB: Running backs, fullbacks, halfbacks
+    - WR: Wide receivers, flankers, split ends
+    - TE: Tight ends
+    - OL: All offensive linemen (C, G, T)
+    - DL: Defensive linemen (DE, DT, NT)
+    - LB: All linebackers (ILB, OLB, MLB)
+    - DB: Defensive backs (CB, S, FS, SS)
+    - K: Kickers
+    - P: Punters
+    - LS: Long snappers
+
+Data Sources:
+    - stats.snapcounts: Modern era (2012+) with detailed snap counts
+    - stats.starters: Legacy era (pre-2012) with starter information only
+
+Usage:
+    # Collect and process data
+    df = collect_all_player_data(range(2012, 2025))
+    df = detect_trades(df)
+    player_table = build_player_table(df)
+"""
+
 import pandas as pd
 import re
 from sqlalchemy import create_engine, text
 from Utilities.db_utilis import DATABASE_URL
 from typing import List
 
-# --- ensure pandas options tree is healthy (fix iterrows crash path) ---
+# Fix pandas options tree to avoid iterrows crash path
 try:
     _ = pd.get_option("mode.data_manager")
 except Exception:
     import pandas._config.config as _pdconf
     _pdconf.reset_option("mode.*")
 
+# Create database engine
 engine = create_engine(DATABASE_URL)
 
 # --- helper to read SQL safely with SQLAlchemy 2.x + pandas 2.x ---

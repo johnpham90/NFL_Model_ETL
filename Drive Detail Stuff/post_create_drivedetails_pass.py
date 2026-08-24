@@ -1,9 +1,42 @@
+"""
+Drive Details - Pass Play Parser
+==================================
+
+This module parses pass play descriptions from the drivedetails table and
+extracts structured information about each passing play.
+
+Fields Extracted:
+    - play_type: "Pass" for all processed plays
+    - primary_player: Quarterback name
+    - receiver: Target receiver name
+    - sack_by: Defender who recorded sack (if applicable)
+    - pass_type: "Short" or "Deep"
+    - pass_location: "Left", "Right", or "Middle"
+    - pass_yards: Yards gained on the play
+    - result: "Complete", "Incomplete", "Sack", "Interception"
+
+Query Filters:
+    - play_type IS NULL (not yet parsed)
+    - detail LIKE '%pass%' (contains pass keyword)
+    - detail NOT LIKE '%challenge%' (exclude challenge plays)
+
+Usage:
+    # Run as script to parse and update all unprocessed pass plays
+    python post_create_drivedetails_pass.py
+
+Note:
+    Excludes Two Point Attempts (handled separately)
+    Preserves existing result values when appropriate
+"""
+
 import psycopg2
 from sqlalchemy import create_engine
 import pandas as pd
 import sys
 import re
 import logging
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 from Utilities.db_utilis import DATABASE_URL

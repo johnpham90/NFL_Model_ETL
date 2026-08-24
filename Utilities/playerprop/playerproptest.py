@@ -1,6 +1,35 @@
 """
-2025 NFL Props Dataset Analyzer (CSV only)
-Shows missing games based on actual 2025 NFL schedule up to current week
+2025 NFL Props Dataset Analyzer
+=================================
+
+This module analyzes NFL player props CSV files to identify missing games
+and data quality issues based on the actual NFL schedule.
+
+Features:
+    - Auto-detect current NFL week via API
+    - Compare CSV data against expected games per week
+    - Account for bye weeks in expected game counts
+    - Identify weeks with missing or incomplete data
+    - Generate summary statistics
+
+Expected Games by Week (2025):
+    - Weeks 1-4: 16 games (no byes)
+    - Weeks 5-14: 14 games (bye weeks active)
+    - Weeks 15-18: Variable (end of season)
+
+Usage:
+    # Analyze default file
+    python playerproptest.py
+    
+    # Analyze specific file
+    python playerproptest.py my_props_data.csv
+
+Output:
+    - Total records loaded
+    - Games per week comparison
+    - Missing game identification
+    - Data completeness metrics
+
 """
 
 import pandas as pd

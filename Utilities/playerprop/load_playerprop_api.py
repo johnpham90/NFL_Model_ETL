@@ -1,3 +1,34 @@
+"""
+Player Props CSV to Database Loader
+====================================
+
+This module loads player prop betting data from CSV files into the PostgreSQL
+database. It handles column mapping, team name normalization, and data validation.
+
+Features:
+    - Load and transform CSV data to match database schema
+    - Map full team names to 3-letter database codes
+    - Convert week formats ("Week 1" -> 1)
+    - Generate gamesummaryid for linking to game data
+    - Add season field automatically
+    - Support for regular season and playoff weeks
+
+Column Mappings:
+    - week -> week (parsed from "Week X" format)
+    - home_team -> hometeamid (team code)
+    - away_team -> awayteamid (team code)
+    - player -> player
+    - betting_event -> betting_event
+    - prop_line -> prop_line
+    - over_price -> over_odds
+    - under_price -> under_odds
+
+Usage:
+    loader = CSVToDBLoader(connection_string, season="2025")
+    df = loader.load_and_transform_csv("path/to/props.csv")
+    loader.insert_to_database(df, "stats.playerpropline")
+"""
+
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy import create_engine, inspect

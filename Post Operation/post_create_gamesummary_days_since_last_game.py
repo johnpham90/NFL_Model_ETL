@@ -1,9 +1,41 @@
+"""
+Game Summary - Days Since Last Game Calculator (Backfill)
+==========================================================
+
+This module calculates and updates the days_since_last_game fields for all
+games in the gamesummary table. It tracks how many days have passed since
+each team's previous game.
+
+Features:
+    - Calculate days since last game for both home and away teams
+    - Reset tracking at the start of each new season
+    - First game of season defaults to 0 days
+    - Process games in chronological order within each season
+    - Built with Prefect for workflow orchestration
+
+Usage:
+    # Run backfill for a specific season
+    run_game_days_backfill(season=2024)
+
+Data Processing:
+    1. Pull all games for the specified season
+    2. Validate and parse date strings ("Mon DD, YYYY" format)
+    3. Sort games chronologically
+    4. Calculate days since each team's last appearance
+    5. Update database with calculated values
+
+Note:
+    Handles date format "Mon DD, YYYY" (e.g., "Sep 08, 2024")
+"""
+
 from prefect import task, flow
 from sqlalchemy import text
 import pandas as pd
 from datetime import datetime
 import sys
 from typing import Dict
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection
 

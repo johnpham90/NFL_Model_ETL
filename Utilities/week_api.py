@@ -1,5 +1,29 @@
+"""
+NFL Week API Utilities
+======================
+
+This module provides functions to retrieve the current and previous NFL week
+number from the SportsData.io API.
+
+Features:
+    - Get current NFL week number
+    - Get previous NFL week number
+    - Automatic error handling for API failures
+
+Usage:
+    from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week
+    
+    current_week = get_nfl_current_week()
+    previous_week = get_nfl_previous_week()
+
+API:
+    Uses SportsData.io NFL API for week information.
+    Default API key is provided but can be overridden.
+"""
+
 import requests
 from typing import Optional
+
 
 def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> Optional[int]:
     """

@@ -1,3 +1,45 @@
+"""
+Snap Counts and Starters Load Pipeline
+========================================
+
+This module loads player snap count and starter data from Excel files into
+the PostgreSQL database. This data tracks player participation in games.
+
+Data Types:
+    - Snap Counts (2012+): Detailed snap participation percentages
+        - off_num/off_pct: Offensive snaps
+        - def_num/def_pct: Defensive snaps
+        - st_num/st_pct: Special teams snaps
+    
+    - Starters: List of starting players for each game
+        - Used for historical data (pre-2012)
+        - Simplified participation tracking
+
+ETL Pipeline Steps:
+    1. Load Snap_Counts and Starters Excel files
+    2. Handle playerid as text type (not numeric)
+    3. Map team names to database codes
+    4. Generate game summary IDs
+    5. Clean data for PostgreSQL compatibility
+    6. Load to database with duplicate handling
+
+Special Handling:
+    - Player IDs preserved as text (e.g., "JohnDo00")
+    - Numeric columns properly typed
+    - NaN values converted to NULL
+    - Percentage columns kept as float
+
+Usage:
+    # Load snap counts for a week
+    dataframes = load_snap_starters_files(base_path, 2024, "Week_5")
+    dataframes = assign_gamesummary_ids(dataframes)
+    load_to_database(dataframes)
+
+Database Tables:
+    - stats.snapcounts: Player snap participation
+    - stats.starters: Game starting lineups
+"""
+
 import os
 import sys
 import pandas as pd
@@ -6,7 +48,7 @@ from io import StringIO
 from typing import List
 import logging
 
-# Add parent directory to path
+# Add parent directory to path for imports
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, parent_dir)
 from Utilities.week_api import get_nfl_current_week, get_nfl_previous_week

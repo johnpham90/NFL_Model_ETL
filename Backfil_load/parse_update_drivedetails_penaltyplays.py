@@ -1,9 +1,52 @@
+"""
+Drive Details - Play-by-Play Parser
+=====================================
+
+This module is the MAIN comprehensive play-by-play parser that extracts
+structured data from play detail text strings. It handles all play types
+including runs, passes, penalties, turnovers, and special teams.
+
+Play Types Handled:
+    - Run plays: Location, gap, yards, tacklers
+    - Pass plays: QB, receiver, type (short/deep), location, result
+    - Sacks: Sacker name, yards lost
+    - Penalties: Player, yards, accepted/declined
+    - Two-point conversions: Both run and pass attempts
+    - Aborted snaps: Fumble recovery
+    - Interceptions: Defender name
+
+Field Extraction:
+    - play_type: Run, Pass, Two Point, Aborted, etc.
+    - primary_player: QB for passes, RB for runs
+    - receiver: Target on pass plays
+    - sack_by: Defender who recorded sack
+    - run_location: Left, Right, Middle
+    - run_gap: End, Tackle, Guard
+    - pass_type: Short, Deep
+    - pass_location: Left, Right, Middle
+    - yards: Net yards gained/lost
+    - result: Complete, Incomplete, Sack, Fumble, etc.
+    - penalty: Penalty flag
+    - penalty_accepted: Accepted/Declined
+    - penalized_player: Player who committed penalty
+    - penalty_yards: Yards assessed
+
+Usage:
+    play_info = parse_play_details(detail_text)
+
+Note:
+    Uses extensive regex patterns to handle various play description formats
+    from different eras of Pro Football Reference data.
+"""
+
 import sys
 import re
 import traceback
 import pandas as pd
 import logging
 import psycopg2
+
+# Add parent directory to path for imports
 sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
 from Utilities.db_utilis import get_connection, execute_query
 

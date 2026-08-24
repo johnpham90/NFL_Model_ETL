@@ -1,14 +1,36 @@
-## Ensure the current season schedule is imported
-## This script needs to be ran once atthe begining of the season
+"""
+Current Season Days Since Last Game Calculator
+===============================================
+
+This module calculates the number of days since each team's last game for
+the current season schedule. This data is useful for analyzing rest advantages
+and predicting game outcomes.
+
+Features:
+    - Calculate days since last game for both home and away teams
+    - Handle Week 1 appropriately (set to 0 days)
+    - Process data chronologically by season and date
+    - Update currentseasonschedule table with calculated values
+    - Built with Prefect for workflow orchestration
+
+Usage:
+    # Run as a Prefect flow
+    from Utilities.currentseason_days_since_last_game import run_schedule_days_flow
+    run_schedule_days_flow(season="2025")
+
+Note:
+    - Must be run after the current season schedule is imported
+    - Should be run once at the beginning of each season
+    - Updates days_since_last_game_hometeam and days_since_last_game_awayteam columns
+"""
 
 from prefect import task, flow
 from sqlalchemy import text
 import pandas as pd
 from datetime import datetime
-import sys
 from typing import Dict
-sys.path.append("c:/NFL Predictive Model/ETL/NFL_Model_ETL/")
-from Utilities.db_utilis import get_connection
+
+from db_utilis import get_connection
 
 
 @task
@@ -227,7 +249,7 @@ def verify_only(season: str):
 
 if __name__ == "__main__":
     # Option 1: Run the full process for current season
-    run_schedule_days_backfill(season="2025")
+    run_schedule_days_backfill(season="2026")
     
     # Option 2: Just verify results
     # verify_only(season="2025")

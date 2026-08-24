@@ -1,3 +1,32 @@
+"""
+Player ID Backfill - Excel to Database
+=======================================
+
+This module loads weekly player statistics from Excel files into the database,
+with specific handling for playerid columns to ensure proper text storage.
+
+Key Difference from backfil_initial_load_stats.py:
+    - Special handling for playerid column as string/text type
+    - Ensures player IDs are not converted to numbers
+    - Handles NaN values in playerid appropriately
+
+Data Processing:
+    1. Load Excel files from week directory
+    2. Convert playerid to string type immediately
+    3. Map team names to team IDs
+    4. Generate game summary IDs
+    5. Load to database with proper type handling
+
+Usage:
+    dataframes = load_excel_files(base_path, "2024", "Week_1")
+    dataframes = populate_team_ids(dataframes)
+    dataframes = assign_gamesummary_ids(dataframes)
+    load_to_database(dataframes)
+
+Note:
+    Player IDs like "JohnDo00" must remain as text, not converted to integers.
+"""
+
 import os
 import pandas as pd
 import psycopg2

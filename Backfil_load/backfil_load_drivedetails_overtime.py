@@ -1,3 +1,37 @@
+"""
+Overtime Drive Details Backfill
+================================
+
+This module backfills overtime (Quarter 5 and 6) drive details from Excel
+files into the database. It processes historical games that may have had
+overtime periods but were missing the overtime drive data.
+
+Features:
+    - Load drive details from Excel files for specific year/week
+    - Filter for overtime quarters only (5 and 6)
+    - Transform data to match database schema
+    - Generate unique drive detail IDs
+    - Load to drivestats table with duplicate handling
+
+Overtime Rules Handled:
+    - Pre-2017: 15-minute overtime periods
+    - 2017+ Regular Season: 10-minute overtime
+    - 2017+ Playoffs: 15-minute overtime
+
+Usage:
+    # Load backfill targets from file
+    targets = load_backfill_targets("overtime_targets.csv")
+    
+    # Process each target
+    for year, week in targets:
+        df = load_drivestats_file(base_path, year, week)
+        df = transform_drivestats(df, year, week)
+        load_drivestats_to_db(df, year, week)
+
+File Format Expected:
+    CSV or Excel with columns: season, week
+"""
+
 from prefect import flow, task
 import os
 import pandas as pd

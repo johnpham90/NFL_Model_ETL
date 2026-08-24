@@ -1,3 +1,27 @@
+"""
+NFL Player Props - Team ID Updater
+===================================
+
+This module updates the teamid field in the playerpropline table by looking up
+player information from the offense table based on gamesummaryid and player name.
+
+Process:
+    1. Find all playerpropline records where teamid is NULL
+    2. For each record, look up the player in stats.offense table
+    3. Match using gamesummaryid and player name
+    4. Update playerpropline with the found playerid
+
+Usage:
+    updater = PlayerPropLineUpdater(connection_string=DATABASE_URL)
+    updater.connect()
+    updater.process_and_update_all()
+    updater.disconnect()
+
+Note:
+    This is a post-operation script that should be run after player props
+    data has been loaded but before analysis begins.
+"""
+
 import psycopg2
 from typing import Optional, List, Tuple
 import logging

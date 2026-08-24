@@ -1,3 +1,48 @@
+"""
+NFL Player Props Efficient Scraper
+===================================
+
+This module provides an efficient, de-duplicated scraper for NFL player
+props from The Odds API. It tracks processed events to avoid redundant
+API calls.
+
+Features:
+    - De-duplication: Track seen event IDs to avoid re-processing
+    - Full API data: Capture all available fields from API response
+    - Rate limiting: Automatic handling of API rate limits
+    - Retry logic: Automatic retries on transient failures
+    - Quota tracking: Monitor API credit usage
+
+Output Fields:
+    - week: Week label ("Week 1", "Week 2", etc.)
+    - event_id: Unique game identifier
+    - sport_key, sport_title: Sport metadata
+    - home_team, away_team: Team names
+    - commence_time: Game start time (ISO format)
+    - bookmaker_key, bookmaker_title: Sportsbook info
+    - market_key, betting_event: Prop type
+    - player: Player name
+    - prop_line: Line value (e.g., 249.5 yards)
+    - over_odds, under_odds: American odds
+    - over_price, under_price: Same as odds (for compatibility)
+
+Usage:
+    scraper = NFLPropsToCSV(api_key="your_key")
+    
+    # Check quota
+    quota = scraper.check_quota()
+    
+    # Get historical events
+    events = scraper.get_historical_events(date="2023-09-10")
+    
+    # Get props for event
+    props = scraper.get_event_props(event_id, date, markets)
+
+API:
+    Uses The Odds API (api.the-odds-api.com)
+    Both current and historical endpoints supported.
+"""
+
 import requests
 import pandas as pd
 import time
