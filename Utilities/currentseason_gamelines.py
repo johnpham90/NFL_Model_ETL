@@ -375,7 +375,7 @@ class NFLOddsAPIUpdater:
 def main():
     """Main execution function"""
     # Your API key
-    API_KEY = 'd7fb73044ce1f29dddab4e9a93ab27dd' #"88d83486f5cb462cc407e7a8936c520f" #"803d4bf3f016837c732a0abb2d618d9a"
+    API_KEY = os.environ["ODDS_API_KEY"]
     
     # Initialize updater
     updater = NFLOddsAPIUpdater(API_KEY)

@@ -38,6 +38,7 @@ API:
     Uses The Odds API historical endpoint for past game data.
 """
 
+import os
 import requests
 import pandas as pd
 import time
@@ -343,7 +344,7 @@ class NFLPropsRescraper:
 
 # MAIN EXECUTION
 if __name__ == "__main__":
-    API_KEY = "aa00bf5d49c703faf14574e3d08bbfb6"
+    API_KEY = os.environ["ODDS_API_KEY"]
     EXISTING_CSV = "nfl_props_2023_COMPLETE.csv"
     
     scraper = NFLPropsRescraper(API_KEY, EXISTING_CSV)

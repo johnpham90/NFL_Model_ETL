@@ -26,8 +26,7 @@ Markets Scraped:
     - player_anytime_td: Anytime Touchdown Scorer
 
 Usage:
-    # Add your API keys to API_KEYS list
-    API_KEYS = ["key1", "key2", "key3"]
+    # Set ODDS_API_KEYS="key1,key2,key3" in your environment
     
     # Run scraper
     python findmissing_prop.py
@@ -40,6 +39,7 @@ API:
     Multiple keys allow for extended scraping sessions.
 """
 
+import os
 import requests
 import pandas as pd
 import time
@@ -50,15 +50,8 @@ from typing import List, Dict
 # CONFIGURATION - ADD ALL YOUR API KEYS HERE
 # ============================================================================
 
-API_KEYS = [
-    "b8a7d34c506aabef0391c3c318e1bd84",  # Key 1: 2,862 credits
-    "aa00bf5d49c703faf14574e3d08bbfb6"           # Key 2: Add your second key
-    
-    # Add more keys as needed
-]
-
-# Remove placeholder keys
-API_KEYS = [key for key in API_KEYS if not key.startswith("YOUR_")]
+# Comma-separated list in the ODDS_API_KEYS environment variable
+API_KEYS = [k.strip() for k in os.environ.get("ODDS_API_KEYS", "").split(",") if k.strip()]
 
 BASE_URL = "https://api.the-odds-api.com/v4"
 SPORT = "americanfootball_nfl"

@@ -31,6 +31,7 @@ Usage:
     load_bye_weeks_from_api(season=2026)
 """
 
+import os
 import requests
 import pandas as pd
 from sqlalchemy import text
@@ -89,7 +90,7 @@ API_TO_DB_TEAM_MAP = {
 # ============================================================================
 
 @task(cache_policy=None)
-def fetch_bye_weeks_from_api(season: int, api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> pd.DataFrame:
+def fetch_bye_weeks_from_api(season: int, api_key: str = os.environ.get("SPORTSDATA_API_KEY")) -> pd.DataFrame:
     """
     Fetch bye week data from SportsData.io API.
     

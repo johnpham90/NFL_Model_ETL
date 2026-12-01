@@ -18,14 +18,15 @@ Usage:
 
 API:
     Uses SportsData.io NFL API for week information.
-    Default API key is provided but can be overridden.
+    The API key defaults to the SPORTSDATA_API_KEY environment variable.
 """
 
+import os
 import requests
 from typing import Optional
 
 
-def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> Optional[int]:
+def get_nfl_current_week(api_key: str = os.environ.get("SPORTSDATA_API_KEY")) -> Optional[int]:
     """
     Gets the current NFL week number
     
@@ -46,7 +47,7 @@ def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> O
         print(f"Error fetching current week: {e}")
         return None
 
-def get_nfl_previous_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> Optional[int]:
+def get_nfl_previous_week(api_key: str = os.environ.get("SPORTSDATA_API_KEY")) -> Optional[int]:
     """
     Gets the previous NFL week number
     

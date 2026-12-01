@@ -36,6 +36,7 @@ API:
     API key required for access.
 """
 
+import os
 import requests
 import pandas as pd
 import time
@@ -46,7 +47,7 @@ from typing import List, Dict
 # CONFIGURATION
 # ============================================================================
 
-API_KEY = "aa00bf5d49c703faf14574e3d08bbfb6"
+API_KEY = os.environ["ODDS_API_KEY"]
 BASE_URL = "https://api.the-odds-api.com/v4"
 SPORT = "americanfootball_nfl"
 INPUT_FILE = "nfl_props_2023_FRESH.csv"

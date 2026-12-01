@@ -35,6 +35,7 @@ Output:
 import pandas as pd
 import numpy as np
 import sys
+import os
 import requests
 from typing import Optional
 
@@ -42,7 +43,7 @@ from typing import Optional
 # GET CURRENT NFL WEEK
 # ============================================================================
 
-def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> Optional[int]:
+def get_nfl_current_week(api_key: str = os.environ.get("SPORTSDATA_API_KEY")) -> Optional[int]:
     """
     Gets the current NFL week number
     

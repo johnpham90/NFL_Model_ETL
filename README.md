@@ -17,14 +17,10 @@ prefect server start
 ## **Script Components**
 
 ### **1. Database Configuration**
-The script defines the PostgreSQL connection parameters:
-```python
-DB_PARAMS = {
-    "host": "localhost",
-    "database": "NFL_Betting_Model",
-    "user": "postgres",
-    "password": "Set via DATABASE_URL in Utilities/db_utilis.py"
-}
+Credentials are read from environment variables (copy `.env.example` to `.env`):
+`DATABASE_URL`, `ODDS_API_KEY`, `ODDS_API_KEYS`, `SPORTSDATA_API_KEY`.
+`Utilities/db_utilis.py` builds `DB_PARAMS` from `DATABASE_URL`.
+```
 This configuration is used for all database interactions, including loading data and schema validation.
 
 ```

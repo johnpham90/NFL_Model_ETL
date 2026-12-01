@@ -32,10 +32,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 import pandas as pd
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:Plusconsulting12!@db.dznwitnvhigmzjagvavn.supabase.co:5432/postgres",
-)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL environment variable is not set (see .env.example)")
 _DATABASE = make_url(DATABASE_URL)
 DB_PARAMS = {
     "host": _DATABASE.host,

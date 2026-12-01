@@ -32,6 +32,7 @@ API:
     Uses The Odds API historical endpoint for past games.
 """
 
+import os
 import requests
 import pandas as pd
 import time
@@ -42,10 +43,7 @@ from typing import List, Dict
 # CONFIGURATION
 # ============================================================================
 
-API_KEYS = [
-    "b8a7d34c506aabef0391c3c318e1bd84",
-    "aa00bf5d49c703faf14574e3d08bbfb6",
-]
+API_KEYS = [k.strip() for k in os.environ.get("ODDS_API_KEYS", "").split(",") if k.strip()]
 
 BASE_URL = "https://api.the-odds-api.com/v4"
 SPORT = "americanfootball_nfl"

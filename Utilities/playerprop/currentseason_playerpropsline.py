@@ -32,6 +32,7 @@ API:
     Requires valid API key for access.
 """
 
+import os
 import requests
 import pandas as pd
 from pathlib import Path
@@ -42,7 +43,7 @@ from datetime import datetime
 # GET CURRENT NFL WEEK
 # ============================================================================
 
-def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> Optional[int]:
+def get_nfl_current_week(api_key: str = os.environ.get("SPORTSDATA_API_KEY")) -> Optional[int]:
     """Gets the current NFL week number"""
     try:
         url = f"https://api.sportsdata.io/v3/nfl/scores/json/CurrentWeek?key={api_key}"
@@ -57,7 +58,7 @@ def get_nfl_current_week(api_key: str = "69c2e9d1866745c6a493fb2c255c51bf") -> O
 # CONFIGURATION
 # ============================================================================
 
-API_KEY = 'd7fb73044ce1f29dddab4e9a93ab27dd'
+API_KEY = os.environ["ODDS_API_KEY"]
 SPORT_KEY = 'americanfootball_nfl'
 BOOKMAKER = 'draftkings'
 SEASON = 2025

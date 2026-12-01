@@ -43,6 +43,7 @@ API:
     Both current and historical endpoints supported.
 """
 
+import os
 import requests
 import pandas as pd
 import time
@@ -462,7 +463,7 @@ class NFLPropsToCSV:
 
 # USAGE - SCRAPE ENTIRE 2024 SEASON EFFICIENTLY
 if __name__ == "__main__":
-    API_KEY = "b8a7d34c506aabef0391c3c318e1bd84"
+    API_KEY = os.environ["ODDS_API_KEY"]
     
     scraper = NFLPropsToCSV(API_KEY)
     
